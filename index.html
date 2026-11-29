@@ -355,8 +355,7 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
 .bk-trow .bk-tname { flex: 1; font-size: 14px; }
 @media (min-width: 641px) { .hb-grid { gap: 5px; grid-auto-rows: minmax(96px,auto); } .hb-chip { font-size: 10px; padding: 2px 6px; } }
 
-body.all-mode #bottom-nav { display: none !important; }
-@media (max-width: 640px) { body.all-mode #main { padding-bottom: 24px; } }
+.ac-badge { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:10px; margin-right:6px; vertical-align:middle; }
 
 /* ===== RESPONSIVE — TABLET ===== */
 @media (max-width: 1024px) and (min-width: 641px) {
@@ -420,7 +419,7 @@ body.all-mode #bottom-nav { display: none !important; }
       <button class="mode-btn active" data-mode="work" onclick="setMode('work')">회사</button>
       <button class="mode-btn" data-mode="school" onclick="setMode('school')">학교</button>
       <button class="mode-btn" data-mode="life" onclick="setMode('life')">일상</button>
-      <button class="mode-btn" data-mode="all" onclick="setMode('all')">일정</button>
+      <button class="mode-btn" data-mode="all" onclick="setMode('all')">전체</button>
     </div>
   </div>
   <ul id="nav-list"></ul>
@@ -433,7 +432,7 @@ body.all-mode #bottom-nav { display: none !important; }
     <button class="mode-btn-sm active" data-mode="work" onclick="setMode('work')">회사</button>
     <button class="mode-btn-sm" data-mode="school" onclick="setMode('school')">학교</button>
     <button class="mode-btn-sm" data-mode="life" onclick="setMode('life')">일상</button>
-    <button class="mode-btn-sm" data-mode="all" onclick="setMode('all')">일정</button>
+    <button class="mode-btn-sm" data-mode="all" onclick="setMode('all')">전체</button>
   </div>
 </div>
 
@@ -564,6 +563,28 @@ body.all-mode #bottom-nav { display: none !important; }
       <div id="ac-legend" style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap"></div>
     </div>
     <div class="cal-grid" id="ac-grid"></div>
+  </div>
+
+  <!-- ALL-MODE WEEKLY TODO -->
+  <div class="page" id="page-allweek">
+    <div class="week-nav">
+      <div class="page-title" style="margin-bottom:0">이번 주 할 일</div>
+      <span class="week-badge" id="aw-label"></span>
+      <button class="btn btn-ghost btn-sm" onclick="acWeekShift(-1)">◀</button>
+      <button class="btn btn-ghost btn-sm" onclick="acWeekShift(1)">▶</button>
+    </div>
+    <div class="wk-hint">회사·학교·일상의 할 일을 모아서 보여줘요. 체크는 여기서도 할 수 있고, 추가·수정은 각 탭에서 해주세요.</div>
+    <div id="aw-list"></div>
+  </div>
+
+  <!-- ALL-MODE TODAY TODO -->
+  <div class="page" id="page-alltoday">
+    <div class="flex items-center gap8 mb16">
+      <div class="page-title" style="margin-bottom:0">오늘 할 일</div>
+      <span class="week-badge" id="at-label"></span>
+    </div>
+    <div class="wk-hint">회사·학교·일상의 오늘 할 일을 모아서 보여줘요. 체크는 여기서도 할 수 있어요.</div>
+    <div id="at-list"></div>
   </div>
 
   <!-- HABIT TRACKER (life) -->
@@ -1037,12 +1058,14 @@ const MODES = {
     dashCards: [],
   },
   all: {
-    label: '일정',
-    title: '채윤 전체 일정',
+    label: '전체',
+    title: '채윤 전체',
     accent: '#4f6fd8',
     accentLight: '#e8edfc',
     navItems: [
-      { id:'allcal', icon:'🗓️', label:'일정' },
+      { id:'allcal',   icon:'🗓️', label:'일정' },
+      { id:'allweek',  icon:'✅', label:'이번 주 할 일', short:'주 할 일' },
+      { id:'alltoday', icon:'☀️', label:'오늘 할 일', short:'오늘' },
     ],
     eventTags: [],
     noteGroups: [],
@@ -1320,6 +1343,8 @@ function renderPage(pg) {
   else if(pg==='notes') renderNotes();
   else if(pg==='curriculum') renderCurriculum();
   else if(pg==='allcal') acEnter();
+  else if(pg==='allweek') acTodoEnter();
+  else if(pg==='alltoday') acTodoEnter();
   else if(pg==='habit') hbEnter();
   else if(pg==='bucket') bkEnter();
   else if(pg==='ailog') alEnter();
@@ -3048,6 +3073,56 @@ async function acOpen(mode) { await setMode(mode); navigateTo('calendar'); }
 
 // ---------- 일상 대시보드 ----------
 const LD = { habits:[], done:new Set(), bucket:[], busy:false };
+// ---------- 통합 할 일 (이번 주 / 오늘) ----------
+const ACT = { todos:[], weekly:[], off:0 };
+async function acTodoEnter() {
+  if(currentPage==='allweek') ACT.off = 0;
+  acTodoRender();
+  const [t, w] = await Promise.all([
+    SB.from('dash_todos').select('id,content,priority,ampm,date,done,mode'),
+    SB.from('dash_weekly').select('id,content,priority,week,done,mode'),
+  ]);
+  if(t.error || w.error) { console.warn('acTodoLoad', (t.error||w.error).message); alert('할 일 불러오기 실패'); return; }
+  ACT.todos = t.data || []; ACT.weekly = w.data || [];
+  acTodoRender();
+}
+function acWeekShift(d) { ACT.off += d; acTodoRender(); }
+function acBadge(m) { const c=AC_MODES[m]||{label:m,bg:'#f3f4f6',fg:'#374151'}; return `<span class="ac-badge" style="background:${c.bg};color:${c.fg}">${c.label}</span>`; }
+function acTodoItem(t, table) {
+  return `<div class="check-item ${t.done?'done':''}"><input type="checkbox" ${t.done?'checked':''} onchange="acToggleTodo('${table}','${t.id}',this.checked)">
+    <div style="flex:1"><div class="flex items-center gap8">${acBadge(t.mode)}<span class="check-label">${lfEsc(t.content)}</span>${priTag(t.priority)}</div>${t.ampm?`<div class="check-meta">${t.ampm==='am'?'오전':'오후'}</div>`:''}</div></div>`;
+}
+async function acToggleTodo(table, id, checked) {
+  const list = table==='dash_todos' ? ACT.todos : ACT.weekly;
+  const it = list.find(x=>String(x.id)===String(id)); if(!it) return;
+  const prev = it.done; it.done = checked; acTodoRender();
+  const {error} = await SB.from(table).update({done:checked}).eq('id', id);
+  if(error) { it.done = prev; acTodoRender(); alert('저장 실패'); }
+}
+function acTodoRender() {
+  const td = todayStr();
+  const ord = (a,b)=>(a.ampm===b.ampm?0:a.ampm==='am'?-1:1) || priOrder(a.priority)-priOrder(b.priority) || String(a.mode).localeCompare(String(b.mode));
+  if(currentPage==='alltoday') {
+    const n = new Date();
+    document.getElementById('at-label').textContent = `${DOW_KO[n.getDay()]}요일 ${td.slice(5)}`;
+    const todos = ACT.todos.filter(t=>t.date===td).sort(ord);
+    const sec = (title, arr) => `<div class="card mb16"><div class="ampm-title">${title}</div>${arr.length?arr.map(t=>acTodoItem(t,'dash_todos')).join(''):'<div class="empty-msg">할 일 없음</div>'}</div>`;
+    document.getElementById('at-list').innerHTML = sec('🌅 오전', todos.filter(t=>t.ampm==='am')) + sec('🌇 오후', todos.filter(t=>t.ampm!=='am'));
+  } else if(currentPage==='allweek') {
+    const {start} = getWeekRange(ACT.off);
+    document.getElementById('aw-label').textContent = getWeekLabel(ACT.off);
+    const cards = getWeekDays(ACT.off).map((d,i)=>{
+      const todos = ACT.todos.filter(t=>t.date===d.date).sort(ord);
+      if(i>=5 && !todos.length) return '';
+      const done = todos.filter(t=>t.done).length, isToday = d.date===td;
+      return `<div class="card mb12 ${isToday?'wk-today':''} ${todos.length?'':'wk-empty'}"><div class="wk-day-h" style="cursor:default"><span>${d.name}요일<small>${d.date.slice(5)}</small>${isToday?' 🔸':''}</span><span class="cnt">${todos.length?`${done}/${todos.length}`:''}</span></div>${todos.map(t=>acTodoItem(t,'dash_todos')).join('')}</div>`;
+    }).join('');
+    const legacy = ACT.weekly.filter(t=>t.week===start);
+    const legacyHtml = legacy.length ? `<div class="card mb12"><div class="wk-day-h" style="cursor:default"><span>📌 이전에 적어둔 이번 주 할 일</span></div>${legacy.map(t=>acTodoItem(t,'dash_weekly')).join('')}</div>` : '';
+    document.getElementById('aw-list').innerHTML = cards + legacyHtml;
+  }
+}
+
 if(currentMode==='all') navigateTo('allcal');
 
 async function lifeDashLoad() {
