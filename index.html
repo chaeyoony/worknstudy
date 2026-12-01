@@ -1115,6 +1115,16 @@ const _SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 const SB = supabase.createClient(_SB_URL, _SB_KEY);
 const SB_TABLE = { events:'dash_events', todos:'dash_todos', weekly:'dash_weekly', vacation:'dash_vacation', notes:'dash_notes', curriculum:'dash_curriculum' };
 
+// 불러오기에 실패한 항목이 있으면 화면 위에 경고를 띄우고, 그 항목은 저장을 막음(기존 데이터 보호)
+const LOAD_LABEL = { events:'일정', todos:'오늘 할 일', weekly:'이번 주 할 일', vacation:'휴가', notes:'회의록·강의노트', curriculum:'커리큘럼' };
+function showLoadWarn() {
+  let el = document.getElementById('load-warn');
+  const failed = Object.keys(DB._failed || {});
+  if(!failed.length) { if(el) el.remove(); return; }
+  if(!el) { el = document.createElement('div'); el.id = 'load-warn'; el.style.cssText = 'background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.6'; document.getElementById('main').prepend(el); }
+  el.innerHTML = `⚠️ <b>${failed.map(k=>LOAD_LABEL[k]).join(', ')}</b> 데이터를 서버에서 불러오지 못했어요.<br>이 상태에서는 저장하지 않아요(기존 데이터를 지우지 않으려고). 새로고침해서 다시 불러와 주세요.`;
+}
+
 // Supabase → DB (로드)
 async function reloadDB() {
   const mode = currentMode;
@@ -1130,6 +1140,12 @@ async function reloadDB() {
       SB.from('dash_event_tags').select('name,color').eq('mode', mode).order('sort_order'),
       SB.from('dash_curriculum').select('id,name,year,sem,credit,type,memo').eq('mode', mode),
     ]);
+    // 어느 하나라도 오류가 나면 '빈 목록'으로 착각하고 저장해 서버 데이터를 지우지 않도록 기록해 둠
+    DB._failed = {};
+    [['events',evR],['todos',tdR],['weekly',wkR],['vacation',vcR],['notes',ntR],['curriculum',crR]].forEach(([k,r])=>{
+      if(r.error){ DB._failed[k] = r.error.message || 'error'; console.warn('불러오기 실패:', k, r.error.message); }
+    });
+    showLoadWarn();
     DB.events     = evR.data   || [];
     DB.todos      = tdR.data   || [];
     DB.weekly     = wkR.data   || [];
@@ -1141,6 +1157,8 @@ async function reloadDB() {
     DB.eventTags  = tgR.data?.length ? tgR.data.map(r=>({name:r.name,color:r.color})) : MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)}));
   } catch(e) {
     console.warn('DB 로드 실패:', e.message);
+    DB._failed = Object.fromEntries(['events','todos','weekly','vacation','notes','curriculum'].map(k=>[k, e.message||'error']));
+    showLoadWarn();
     DB.events=[]; DB.todos=[]; DB.weekly=[]; DB.vacation=[]; DB.notes=[]; DB.curriculum=[];
     DB.settings={totalLeave:15,name:''};
     DB.noteGroups=[...MODES[mode].noteGroups];
@@ -1150,6 +1168,11 @@ async function reloadDB() {
 
 // DB → Supabase (저장)
 async function sbSync(key) {
+  if(DB._failed && DB._failed[key]) {
+    // 불러오기에 실패한 데이터는 비어 있는 게 아니라 '못 가져온 것'이므로 저장하면 서버 데이터가 지워질 수 있음
+    alert('⚠️ 서버에서 이 데이터를 불러오지 못한 상태라서, 저장하면 기존 데이터가 지워질 수 있어 저장하지 않았어요.\n새로고침해서 데이터가 보이는지 확인한 뒤 다시 시도해 주세요.');
+    return;
+  }
   try {
     const mode = currentMode;
     const table = SB_TABLE[key];
