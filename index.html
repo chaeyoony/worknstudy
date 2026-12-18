@@ -2581,7 +2581,7 @@ const HB_KINDS = {
   chore: { label:'집안일',     tbl:'chores', rec:'chore_records', fk:'chore_id', icon:'🧹', add:'집안일 추가', ph:'예: 설거지, 빨래', phd:'예: 주 2회' },
   plant: { label:'식물',       tbl:'plants', rec:'plant_records', fk:'plant_id', icon:'🪴', add:'식물 추가', ph:'예: 몬스테라', phd:'예: 물 주기' },
 };
-const HB = { y:0, m:0, kind:'habit', view:'cal', items:{habit:[],chore:[],plant:[]}, recs:{habit:{},chore:{},plant:{}}, order:[] };
+const HB = { editId:null, y:0, m:0, kind:'habit', view:'cal', items:{habit:[],chore:[],plant:[]}, recs:{habit:{},chore:{},plant:{}}, order:[] };
 { const n=new Date(); HB.y=n.getFullYear(); HB.m=n.getMonth()+1; }
 
 async function hbLoad() {
@@ -2653,6 +2653,7 @@ function hbDetailHtml() {
     }
     h += `<div class="hb-sec"><div class="hb-sec-head"><div class="hb-dot" style="background:${color}"></div>
       <div style="flex:1;min-width:0"><div class="hb-name">${lfEsc(it.name)}</div>${it.detail?`<div class="hb-sub">${lfEsc(it.detail)}</div>`:''}</div>
+      <button class="lf-x" onclick="hbOpenEdit('${it.id}')" title="수정">✎</button>
       <button class="lf-x" onclick="hbDelete('${it.id}')">×</button></div><div class="hb-dates">${dates}</div></div>`;
   });
   return h;
@@ -2694,7 +2695,17 @@ function hbOpenDay(d) {
   openModal('modal-hb-day');
 }
 
+function hbOpenEdit(id) {
+  const it=HB.items[HB.kind].find(x=>String(x.id)===String(id)); if(!it) return;
+  hbOpenAdd();
+  HB.editId=it.id;
+  document.getElementById('hb-add-title').textContent = HB_KINDS[HB.kind].label+' 수정';
+  document.getElementById('hb-add-name').value=it.name||'';
+  document.getElementById('hb-add-detail').value=it.detail||'';
+  document.getElementById('hb-add-ok').textContent='저장';
+}
 function hbOpenAdd() {
+  HB.editId=null;
   const c=HB_KINDS[HB.kind];
   document.getElementById('hb-add-title').textContent = c.add;
   const n=document.getElementById('hb-add-name'), dt=document.getElementById('hb-add-detail');
@@ -2707,6 +2718,13 @@ async function hbConfirmAdd() {
   if(!name) { document.getElementById('hb-add-name').focus(); return; }
   const ok=document.getElementById('hb-add-ok'); ok.disabled=true; ok.textContent='저장 중...';
   const arr=HB.items[HB.kind];
+  if(HB.editId) {
+    const {error} = await SB.from(HB_KINDS[HB.kind].tbl).update({name, detail}).eq('id',HB.editId);
+    ok.disabled=false; ok.textContent='저장';
+    if(error) { alert('수정 실패'); return; }
+    const it=arr.find(x=>String(x.id)===String(HB.editId)); if(it){ it.name=name; it.detail=detail; }
+    HB.editId=null; closeModal('modal-hb-add'); hbRender(); return;
+  }
   const {data,error} = await SB.from(HB_KINDS[HB.kind].tbl).insert({name, detail, sort_order:arr.length}).select().single();
   ok.disabled=false; ok.textContent='추가';
   if(error) { alert('추가 실패'); return; }
