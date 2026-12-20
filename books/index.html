@@ -409,19 +409,20 @@ function logItems(){
     (S.fLogBook==='all' || l.book_id===S.fLogBook) &&
     (!q || ((l.quote||'')+' '+(l.thought||'')+' '+(getBook(l.book_id)?.title||'')).toLowerCase().includes(q)));
   if(!logs.length) return `<div class="empty">${S.logs.some(isNote) ? '조건에 맞는 기록이 없어요.' : '아직 독서 기록이 없어요.<br>아래 <b>✏️ 독서 기록</b>을 눌러 필사나 생각을 남겨보세요.<br>오늘 읽은 쪽수는 <b>독서달력</b>에서 따로 기록해요 📚'}</div>`;
-  const months = {};
-  logs.forEach(l=>(months[l.log_date.slice(0,7)] ||= []).push(l));
-  return Object.keys(months).sort().reverse().map(k=>{
-    const list = months[k], n = new Set(list.map(l=>l.book_id)).size;
-    return `<div class="mh"><div><b>${k.slice(0,4)}년 ${+k.slice(5)}월</b><span class="small">${n}권 · 기록 ${list.length}개</span></div><div class="mstrip">${monthCovers(list)}</div></div>
-      ${noteListHtml(list, true, true)}`;
+  const by = {};
+  logs.forEach(l=>(by[l.book_id] ||= []).push(l));
+  const latest = id => by[id].reduce((m,l)=> (l.created_at||l.log_date) > m ? (l.created_at||l.log_date) : m, '');
+  return Object.keys(by).sort((a,b)=>latest(b).localeCompare(latest(a))).map(id=>{
+    const b = getBook(id); if(!b) return '';
+    return `<div class="mh"><div><b>${esc(b.title)}</b><span class="small">${esc(b.author||'')}${b.author?' · ':''}기록 ${by[id].length}개</span></div><div class="mstrip">${cover(b)}</div></div>
+      ${noteListHtml(by[id], false)}`;
   }).join('');
 }
 function htmlLog(){
   const ids = [...new Set(S.logs.filter(isNote).map(l=>l.book_id))].map(getBook).filter(Boolean);
   return `
     <div class="h"><h1>✏️ 독서기록</h1><button class="btn" onclick="openNote()">＋ 독서 기록</button></div>
-    <p class="small" style="margin:-6px 0 12px">책을 읽으며 남기는 필사와 내 생각이에요. 읽은 쪽수는 독서달력에서 따로 기록해요.</p>
+    <p class="small" style="margin:-6px 0 12px">책을 읽으며 남기는 필사와 내 생각이에요. 읽은 쪽수와 날짜는 독서달력에서 따로 기록해요.</p>
     <div class="filters">
       <input type="text" lang="ko" placeholder="필사·생각 내용 검색" value="${esc(S.q2)}" oninput="S.q2=this.value;$('log-items').innerHTML=logItems()">
       <select onchange="S.fLogBook=this.value;$('log-items').innerHTML=logItems()">
@@ -484,7 +485,7 @@ function htmlCal(){
       ${cells}
     </div>
     ${unk.length ? `<div class="card" style="margin-top:12px"><div class="small" style="margin-bottom:8px;font-weight:700">📌 날짜 없이 기록한 책 · ${unk.reduce((a,l)=>a+(l.pages||0),0)}쪽</div><div class="mstrip" style="justify-content:flex-start">${monthCovers(unk)}</div></div>` : ''}
-    <p class="small" style="margin-top:10px">오늘 읽은 쪽수를 기록하면 이 달력에 표시돼요. 날짜를 누르면 그날의 읽은 기록과 독서 기록(필사·생각)을 볼 수 있어요.</p>`;
+    <p class="small" style="margin-top:10px">오늘 읽은 쪽수를 기록하면 이 달력에 표시돼요. 날짜를 누르면 그날의 읽은 기록을 보고 추가할 수 있어요.</p>`;
 }
 function moveMonth(d){ const x = new Date(S.calY, S.calM+d, 1); S.calY=x.getFullYear(); S.calM=x.getMonth(); render(); }
 
@@ -759,15 +760,15 @@ function progressListHtml(list, showBook, showDate){
     </div>`;
   }).join('');
 }
-function noteListHtml(list, showBook, showDate){
-  if(showDate===undefined) showDate = !showBook;
+function noteListHtml(list, showBook){
   if(!list.length) return '<div class="empty" style="padding:18px 0">독서 기록이 아직 없어요.</div>';
-  return sortLogs(list).map(l=>{
+  const sorted = [...list].sort((a,b)=> (b.created_at||b.log_date).localeCompare(a.created_at||a.log_date));
+  return sorted.map(l=>{
     const b = getBook(l.book_id);
-    const head = [showDate ? dateLabel(l) : '', (l.page_from && !isProg(l)) ? `p.${l.page_from}` : ''].filter(Boolean).join(' · ');
+    const page = (l.page_from && !isProg(l)) ? `p.${l.page_from}` : '';
     return `<div class="log" onclick="openNote('${l.book_id}','${l.id}')">
       ${showBook && b ? `<div class="bt">${cover(b)}<span>${esc(b.title)}</span></div>` : ''}
-      ${head ? `<div class="lh"><span>${head}</span></div>` : ''}
+      ${page ? `<div class="lh"><span>${page}</span></div>` : ''}
       ${l.quote ? `<div class="q">${esc(l.quote)}</div>` : ''}
       ${l.thought ? `<div class="t">💭 ${esc(l.thought)}</div>` : ''}
     </div>`;
@@ -779,7 +780,7 @@ function openDay(ds){
   const ov = openModal('');
   const paint = ()=>{
     const day = S.logs.filter(l=>l.log_date===ds && !l.date_unknown);
-    const prog = day.filter(isProg), notes = day.filter(isNote);
+    const prog = day.filter(isProg);
     const pages = prog.reduce((a,l)=>a+(l.pages||0),0);
     const fins = S.books.filter(b=>b.status==='done' && b.finished_at===ds);
     ov.firstChild.innerHTML = `
@@ -788,11 +789,7 @@ function openDay(ds){
       ${fins.map(b=>`<div class="small" style="color:var(--ok);font-weight:700;margin-bottom:8px">✔ 「${esc(b.title)}」 완독!</div>`).join('')}
       <div class="sec" style="margin-top:4px">📖 읽은 기록</div>
       ${progressListHtml(prog, true)}
-      ${notes.length ? `<div class="sec">✏️ 독서 기록</div>${noteListHtml(notes, true)}` : ''}
-      <div class="foot">
-        <button class="btn ghost" onclick="openNote(null,null,'${ds}')">＋ 독서 기록</button>
-        <button class="btn" onclick="openProgress(null,null,'${ds}')">＋ 읽은 쪽 기록</button>
-      </div>`;
+      <div class="foot"><button class="btn" onclick="openProgress(null,null,'${ds}')">＋ 읽은 쪽 기록</button></div>`;
   };
   ov.refresh = paint; paint();
 }
@@ -908,21 +905,18 @@ async function deleteProgress(id){
 }
 
 // ---------------- 독서 기록: 필사·내 생각 (읽은 쪽과 따로) ----------------
-function openNote(bookId, logId, date){
+function openNote(bookId, logId){
   if(!S.books.length){ toast('먼저 책을 등록해주세요'); if(!stack.length) openAddBook(); return; }
   const l = logId ? S.logs.find(x=>x.id===logId) : null;
   const sel = bookId || l?.book_id || defaultBookId();
-  const d = l || { log_date: date || todayStr(), page_from:'', quote:'', thought:'' };
-  const unk = !!d.date_unknown, hasProg = l && isProg(l);
+  const d = l || { page_from:'', quote:'', thought:'' };
+  const hasProg = l && isProg(l);
   S.batch = 0;
   openModal(`
     <h3>${l?'독서 기록 수정':'✏️ 독서 기록'} ${xbtn}</h3>
-    <p class="small" style="margin:-8px 0 12px">필사와 내 생각을 남겨요. 읽은 쪽수와는 따로 저장돼요.</p>
+    <p class="small" style="margin:-8px 0 12px">필사와 내 생각을 남겨요. 읽은 쪽수·날짜와는 따로 저장돼요.</p>
     <div class="fg"><label>책</label><select id="nf-book">${bookOptions(sel)}</select></div>
-    <div class="row fg">
-      <div>${unk ? `<label>날짜</label><div class="small" style="padding:11px 0">${dateLabel(d)}</div>` : `<label>날짜</label><input type="date" id="nf-date" value="${d.log_date}">`}</div>
-      ${hasProg ? '' : `<div><label>쪽 (선택)</label><input type="number" id="nf-page" inputmode="numeric" placeholder="예: 45" value="${d.page_from||''}"></div>`}
-    </div>
+    ${hasProg ? '' : `<div class="fg"><label>쪽 (선택)</label><input type="number" id="nf-page" inputmode="numeric" placeholder="필사한 쪽 번호, 예: 45" value="${d.page_from||''}"></div>`}
     <div class="fg"><label>필사</label><textarea lang="ko" id="nf-quote" placeholder="마음에 남은 문장을 옮겨 적어보세요">${esc(d.quote)}</textarea></div>
     <div class="fg"><label>내 생각</label><textarea lang="ko" id="nf-thought" placeholder="자유롭게 적어보세요">${esc(d.thought)}</textarea></div>
     <div class="foot">
@@ -937,7 +931,6 @@ async function saveNote(id, again){
   if(!quote && !thought){ toast('필사나 내 생각을 적어주세요'); return; }
   const old = id ? S.logs.find(x=>x.id===id) : null;
   const row = { book_id: $('nf-book').value, quote, thought };
-  if($('nf-date')) row.log_date = $('nf-date').value || todayStr();
   if(!old){ row.pages = 0; row.page_to = null; }
   if($('nf-page')) row.page_from = parseInt($('nf-page').value) || null;   // 읽은 쪽이 같이 저장된 예전 기록은 쪽을 건드리지 않음
   const q = id ? SB.from(T_LOG).update(row).eq('id',id) : SB.from(T_LOG).insert({ log_date: todayStr(), ...row }).select().single();
