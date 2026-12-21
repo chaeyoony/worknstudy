@@ -1163,7 +1163,7 @@ const SB = supabase.createClient(_SB_URL, _SB_KEY);
 const SB_TABLE = { events:'dash_events', todos:'dash_todos', weekly:'dash_weekly', vacation:'dash_vacation', notes:'dash_notes', curriculum:'dash_curriculum' };
 
 // 불러오기에 실패한 항목이 있으면 화면 위에 경고를 띄우고, 그 항목은 저장을 막음(기존 데이터 보호)
-const LOAD_LABEL = { events:'일정', todos:'오늘 할 일', weekly:'이번 주 할 일', vacation:'휴가', notes:'회의록·강의노트', curriculum:'커리큘럼' };
+const LOAD_LABEL = { events:'일정', todos:'오늘 할 일', weekly:'이번 주 할 일', vacation:'휴가', notes:'회의록·강의노트', curriculum:'커리큘럼', settings:'설정', groups:'노트 분류', tags:'일정 태그' };
 function showLoadWarn() {
   let el = document.getElementById('load-warn');
   const failed = Object.keys(DB._failed || {});
@@ -1189,7 +1189,7 @@ async function reloadDB() {
     ]);
     // 어느 하나라도 오류가 나면 '빈 목록'으로 착각하고 저장해 서버 데이터를 지우지 않도록 기록해 둠
     DB._failed = {};
-    [['events',evR],['todos',tdR],['weekly',wkR],['vacation',vcR],['notes',ntR],['curriculum',crR]].forEach(([k,r])=>{
+    [['events',evR],['todos',tdR],['weekly',wkR],['vacation',vcR],['notes',ntR],['curriculum',crR],['settings',stR],['groups',grR],['tags',tgR]].forEach(([k,r])=>{
       if(r.error){ DB._failed[k] = r.error.message || 'error'; console.warn('불러오기 실패:', k, r.error.message); }
     });
     showLoadWarn();
@@ -1204,9 +1204,11 @@ async function reloadDB() {
     DB.settings = stR.data ? { totalLeave: stR.data.total_leave||15, name: stR.data.name||'' } : { totalLeave:15, name:'' };
     DB.noteGroups = grR.data?.length ? grR.data.map(r=>r.name) : [...MODES[mode].noteGroups];
     DB.eventTags  = tgR.data?.length ? tgR.data.map(r=>({name:r.name,color:r.color})) : MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)}));
+    SNAP[mode+'|groups']=JSON.stringify(DB.noteGroups);
+    SNAP[mode+'|tags']=JSON.stringify(DB.eventTags);
   } catch(e) {
     console.warn('DB 로드 실패:', e.message);
-    DB._failed = Object.fromEntries(['events','todos','weekly','vacation','notes','curriculum'].map(k=>[k, e.message||'error']));
+    DB._failed = Object.fromEntries(['events','todos','weekly','vacation','notes','curriculum','settings','groups','tags'].map(k=>[k, e.message||'error']));
     showLoadWarn();
     DB.events=[]; DB.todos=[]; DB.weekly=[]; DB.vacation=[]; DB.notes=[]; DB.curriculum=[];
     ['events','todos','weekly','vacation','notes'].forEach(k=>delete SNAP[mode+'|'+k]);
@@ -1327,18 +1329,31 @@ async function sbSync(key) {
     }
   } catch(e) { console.warn('sbSync:', e.message); }
 }
+function _listGuard(k){
+  if(DB._failed && DB._failed[k]){ alert('⚠️ 서버에서 이 설정을 불러오지 못한 상태라서 저장하지 않았어요.\n새로고침해서 불러온 뒤에 다시 시도해 주세요.'); return true; }
+  if(DB._mode && DB._mode!==currentMode) return true;
+  return false;
+}
 async function sbSyncGroups() {
+  if(_listGuard('groups')) return;
   try {
-    const mode = currentMode;
-    await SB.from('dash_note_groups').delete().eq('mode', mode);
-    if (DB.noteGroups.length) await SB.from('dash_note_groups').insert(DB.noteGroups.map((name,i)=>({mode,name,sort_order:i})));
+    const mode = currentMode, js = JSON.stringify(DB.noteGroups);
+    if(SNAP[mode+'|groups']===js) return;   // 바뀐 게 없으면 저장 안 함
+    const d = await SB.from('dash_note_groups').delete().eq('mode', mode);
+    if(d.error) throw d.error;
+    if (DB.noteGroups.length) { const r = await SB.from('dash_note_groups').insert(DB.noteGroups.map((name,i)=>({mode,name,sort_order:i}))); if(r.error) throw r.error; }
+    SNAP[mode+'|groups']=js;
   } catch(e) { console.warn('sbSyncGroups:', e.message); }
 }
 async function sbSyncTags() {
+  if(_listGuard('tags')) return;
   try {
-    const mode = currentMode;
-    await SB.from('dash_event_tags').delete().eq('mode', mode);
-    if (DB.eventTags.length) await SB.from('dash_event_tags').insert(DB.eventTags.map((t,i)=>({mode,name:t.name,color:t.color,sort_order:i})));
+    const mode = currentMode, js = JSON.stringify(DB.eventTags);
+    if(SNAP[mode+'|tags']===js) return;
+    const d = await SB.from('dash_event_tags').delete().eq('mode', mode);
+    if(d.error) throw d.error;
+    if (DB.eventTags.length) { const r = await SB.from('dash_event_tags').insert(DB.eventTags.map((t,i)=>({mode,name:t.name,color:t.color,sort_order:i}))); if(r.error) throw r.error; }
+    SNAP[mode+'|tags']=js;
   } catch(e) { console.warn('sbSyncTags:', e.message); }
 }
 
