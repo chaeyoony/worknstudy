@@ -1199,6 +1199,8 @@ async function reloadDB() {
     DB.vacation   = vcR.data   || [];
     DB.notes      = ntR.data   || [];
     DB.curriculum = crR.data   || [];
+    DB._mode = mode;
+    ['events','todos','weekly','vacation','notes'].forEach(k=>{ if(!DB._failed[k]) _snapFrom(k, DB[k], mode); else delete SNAP[mode+'|'+k]; });
     DB.settings = stR.data ? { totalLeave: stR.data.total_leave||15, name: stR.data.name||'' } : { totalLeave:15, name:'' };
     DB.noteGroups = grR.data?.length ? grR.data.map(r=>r.name) : [...MODES[mode].noteGroups];
     DB.eventTags  = tgR.data?.length ? tgR.data.map(r=>({name:r.name,color:r.color})) : MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)}));
@@ -1207,6 +1209,7 @@ async function reloadDB() {
     DB._failed = Object.fromEntries(['events','todos','weekly','vacation','notes','curriculum'].map(k=>[k, e.message||'error']));
     showLoadWarn();
     DB.events=[]; DB.todos=[]; DB.weekly=[]; DB.vacation=[]; DB.notes=[]; DB.curriculum=[];
+    ['events','todos','weekly','vacation','notes'].forEach(k=>delete SNAP[mode+'|'+k]);
     DB.settings={totalLeave:15,name:''};
     DB.noteGroups=[...MODES[mode].noteGroups];
     DB.eventTags=MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)}));
@@ -1214,12 +1217,100 @@ async function reloadDB() {
 }
 
 // DB → Supabase (저장)
+
+// ── 바뀐 것만 저장 ──────────────────────────────────────────
+// 서버에서 불러온(또는 마지막으로 저장한) 상태를 SNAP에 기억해 두고, 지금 데이터와 비교해 추가/수정/삭제된 행만 보냄
+const SNAP = {};
+function _stable(o){
+  const r={}; Object.keys(o).sort().forEach(k=>{ r[k]=(o[k]===undefined?null:o[k]); });
+  return JSON.stringify(r);
+}
+function _toRow(key, r, mode, so){
+  const row={...r, mode};
+  if(so!==undefined) row.sort_order=so;
+  if(key==='events'&&Array.isArray(row.exceptions)) row.exceptions=JSON.stringify(row.exceptions);
+  return row;
+}
+function _snapFrom(key, rows, mode){
+  const m=new Map();
+  (rows||[]).forEach(r=>{
+    const needsOrder=['todos','weekly'].includes(key);
+    const so=needsOrder?r.sort_order:undefined;
+    const row=_toRow(key, r, mode, so);
+    m.set(String(r.id), {json:_stable(row), so});
+  });
+  SNAP[mode+'|'+key]=m;
+}
+let _syncAlertAt=0;
+async function syncDiff(key, table, mode){
+  const snap=SNAP[mode+'|'+key];
+  if(!snap) return;                 // 불러온 기록이 없으면 저장하지 않음(안전)
+  const needsOrder=['todos','weekly'].includes(key);
+  const items=DB[key];
+  // sort_order 결정: 기존 순서가 그대로 증가하고 있으면 서버 값을 유지, 새 항목은 뒤에 이어 붙임. 아니면 인덱스로 다시 매김
+  let orders=null;
+  if(needsOrder){
+    orders=new Array(items.length);
+    let ok=true, prev=-1;
+    for(let i=0;i<items.length;i++){
+      const e=snap.get(String(items[i].id));
+      if(e && e.so!=null){ if(e.so>prev){ orders[i]=e.so; prev=e.so; } else { ok=false; break; } }
+      else { orders[i]=prev+1; prev=prev+1; }
+    }
+    if(ok){ // 새 항목이 기존 항목 사이에 끼면 충돌 가능 → 중복 검사
+      if(new Set(orders).size!==orders.length) ok=false;
+    }
+    if(!ok) orders=items.map((_,i)=>i);
+  }
+  const ins=[], upd=[], seen=new Set();
+  items.forEach((r,i)=>{
+    const id=String(r.id); seen.add(id);
+    const row=_toRow(key, r, mode, needsOrder?orders[i]:undefined);
+    const js=_stable(row), e=snap.get(id);
+    if(!e) ins.push({id,row,js,so:row.sort_order});
+    else if(e.json!==js) upd.push({id,row,js,so:row.sort_order});
+  });
+  const del=[...snap.keys()].filter(id=>!seen.has(id));
+  if(!ins.length && !upd.length && !del.length) return;
+  let failed=0;
+  // 1) 추가 (100개씩)
+  for(let i=0;i<ins.length;i+=100){
+    const ch=ins.slice(i,i+100);
+    const { error } = await SB.from(table).insert(ch.map(c=>c.row));
+    if(!error){ ch.forEach(c=>snap.set(c.id,{json:c.js,so:c.so})); continue; }
+    // 이미 있는 id(중복)면 한 줄씩 수정으로 대체
+    for(const c of ch){
+      const { id:_i, ...rest } = c.row;
+      const r1 = await SB.from(table).update(rest).eq('id', c.row.id).eq('mode', mode);
+      if(r1.error) failed++; else snap.set(c.id,{json:c.js,so:c.so});
+    }
+  }
+  // 2) 수정 (6개씩 동시에)
+  for(let i=0;i<upd.length;i+=6){
+    await Promise.all(upd.slice(i,i+6).map(async c=>{
+      const { id:_i, ...rest } = c.row;
+      const { error } = await SB.from(table).update(rest).eq('id', c.row.id).eq('mode', mode);
+      if(error){ failed++; console.warn('update 실패', key, error.message); } else snap.set(c.id,{json:c.js,so:c.so});
+    }));
+  }
+  // 3) 삭제 (50개씩)
+  for(let i=0;i<del.length;i+=50){
+    const ch=del.slice(i,i+50);
+    const { error } = await SB.from(table).delete().eq('mode', mode).in('id', ch);
+    if(error){ failed+=ch.length; console.warn('delete 실패', key, error.message); } else ch.forEach(id=>snap.delete(id));
+  }
+  if(failed){
+    console.warn('일부 저장 실패', key, failed);
+    if(Date.now()-_syncAlertAt>30000){ _syncAlertAt=Date.now(); alert('일부 변경을 서버에 저장하지 못했어요. 인터넷 연결을 확인해 주세요. 다음 저장 때 자동으로 다시 시도해요.'); }
+  }
+}
 async function sbSync(key) {
   if(DB._failed && DB._failed[key]) {
     // 불러오기에 실패한 데이터는 비어 있는 게 아니라 '못 가져온 것'이므로 저장하면 서버 데이터가 지워질 수 있음
     alert('⚠️ 서버에서 이 데이터를 불러오지 못한 상태라서, 저장하면 기존 데이터가 지워질 수 있어 저장하지 않았어요.\n새로고침해서 데이터가 보이는지 확인한 뒤 다시 시도해 주세요.');
     return;
   }
+  if(DB._mode && DB._mode!==currentMode) return;  // 다른 모드 데이터가 메모리에 있는 동안엔 저장하지 않음
   try {
     const mode = currentMode;
     const table = SB_TABLE[key];
@@ -1228,13 +1319,7 @@ async function sbSync(key) {
         // UPSERT 방식 — DELETE+INSERT 경쟁 조건 없음
         if (DB[key].length) await SB.from(table).upsert(DB[key].map(r=>({...r, mode})));
       } else {
-        const needsOrder = ['todos','weekly'].includes(key);
-        await SB.from(table).delete().eq('mode', mode);
-        if (DB[key].length) await SB.from(table).insert(DB[key].map((r,i)=>{
-          const row={...r, mode, ...(needsOrder?{sort_order:i}:{})};
-          if(key==='events'&&Array.isArray(row.exceptions)) row.exceptions=JSON.stringify(row.exceptions);
-          return row;
-        }));
+        await syncDiff(key, table, mode);
       }
     } else if (key === 'settings') {
       const s = DB.settings;
@@ -1316,6 +1401,9 @@ const cfg = ()=>MODES[currentMode];
 
 // ===== MODE SWITCH =====
 async function setMode(mode) {
+  // 모드를 바꾸기 전에 아직 저장 안 된 변경을 먼저 보냄
+  for(const k of Object.keys(_syncTimers)){ if(_syncTimers[k]){ clearTimeout(_syncTimers[k]); _syncTimers[k]=null; await _runSync(k); } }
+  for(let i=0;i<100 && Object.keys(_syncLocks).some(k=>_syncLocks[k]||_syncPending[k]);i++) await new Promise(r=>setTimeout(r,100));
   currentMode = mode;
   localStorage.setItem('current_mode', mode);
   activeNoteGroup = cfg().noteGroupAll;
