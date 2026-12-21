@@ -657,6 +657,10 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
     <div class="form-group"><label>태그</label>
       <select id="ev-tag"></select>
     </div>
+    <div class="form-group" id="ev-mode-group" style="display:none"><label>구분 (회사 · 공부 · 일상)</label>
+      <select id="ev-mode"></select>
+      <div style="font-size:11px;color:var(--sub);margin-top:4px;line-height:1.5">다른 구분으로 바꿔 저장하면 일정이 그쪽으로 옮겨져요. 태그는 옮겨간 곳의 태그에 맞게 바뀌고(없으면 '기타'), 반복 일정은 전체가 함께 옮겨져요.</div>
+    </div>
     <div class="form-group"><label>날짜</label>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <input type="date" id="ev-date" style="flex:1;min-width:0;">
@@ -1652,6 +1656,7 @@ function openEventModal(date) {
   document.getElementById('ev-date-end').value='';
   document.getElementById('ev-time').value='';
   document.getElementById('ev-del-btn').style.display='none';
+  document.getElementById('ev-mode-group').style.display='none';
   document.getElementById('ev-tag').innerHTML=DB.eventTags.map(t=>`<option value="${t.name}">${t.name}</option>`).join('');
   document.getElementById('ev-repeat-select').innerHTML=buildRepeatSelectOptions(date);
   document.getElementById('ev-repeat-select').value='none';
@@ -1666,6 +1671,8 @@ function editEvent(id, occDate) {
   document.getElementById('ev-content').value=e.content;
   document.getElementById('ev-tag').innerHTML=DB.eventTags.map(t=>`<option value="${t.name}">${t.name}</option>`).join('');
   document.getElementById('ev-tag').value=e.tag;
+  document.getElementById('ev-mode').innerHTML=['work','school','life'].map(m=>`<option value="${m}" ${m===currentMode?'selected':''}>${MODES[m].label}</option>`).join('');
+  document.getElementById('ev-mode-group').style.display='';
   document.getElementById('ev-date').value=e.date;
   document.getElementById('ev-date-end').value=e.date_end||'';
   document.getElementById('ev-time').value=e.time||'';
@@ -1689,8 +1696,34 @@ function saveEvent() {
   const obj={id:id||uid(),content:document.getElementById('ev-content').value.trim(),tag:document.getElementById('ev-tag').value,date:document.getElementById('ev-date').value,date_end:dateEndToSave,time:document.getElementById('ev-time').value,repeat:repeatVal,exceptions:existing?.exceptions||null};
   if(!obj.content||!obj.date)return alert('내용과 날짜를 입력하세요.');
   if(dateEnd&&dateEnd<obj.date)return alert('종료일이 시작일보다 앞설 수 없어요.');
+  const target=document.getElementById('ev-mode-group').style.display!=='none'?document.getElementById('ev-mode').value:currentMode;
+  if(id && target && target!==currentMode) { moveEvent(obj, target); return; }
   if(id){const i=DB.events.findIndex(x=>x.id===id);DB.events[i]=obj;}else DB.events.push(obj);
   persist('events');closeModal('modal-event');renderCalendar();
+}
+// 일정을 다른 구분(회사·공부·일상)으로 옮김: 서버에서 그 일정 한 건의 구분(mode)만 바꿈(다른 일정은 건드리지 않음)
+async function moveEvent(obj, target) {
+  try {
+    // 저장 대기 중인 변경이 있으면 먼저 끝내서, 옮긴 일정이 이전 구분에 되살아나지 않게 함
+    clearTimeout(_syncTimers.events);
+    while(_syncLocks.events) await new Promise(r=>setTimeout(r,50));
+    // 도착한 구분의 태그에 맞추기: 같은 이름이 있으면 유지, 없으면 '기타', 그것도 없으면 첫 태그
+    let tags = MODES[target].eventTags;
+    try { const { data } = await SB.from('dash_event_tags').select('name').eq('mode', target); if(data?.length) tags = data.map(x=>x.name); } catch(e) {}
+    const tag = tags.includes(obj.tag) ? obj.tag : (tags.includes('기타') ? '기타' : tags[0]);
+    const { id, ...fields } = obj;
+    const row = { ...fields, tag, mode: target };
+    if(Array.isArray(row.exceptions)) row.exceptions = JSON.stringify(row.exceptions);
+    const { data, error } = await SB.from('dash_events').update(row).eq('id', id).select('id');
+    if(error) throw error;
+    if(!data || !data.length) { const r2 = await SB.from('dash_events').insert({ id, ...row }); if(r2.error) throw r2.error; }  // 서버에 아직 없으면 새로 넣음
+    DB.events = DB.events.filter(x=>x.id!==id);
+    closeModal('modal-event'); renderCalendar();
+    alert(`'${obj.content}' 일정을 ${MODES[target].label}${target==='life'?'으로':'로'} 옮겼어요.${tag!==obj.tag?`\n태그: ${obj.tag} → ${tag}`:''}`);
+  } catch(e) {
+    console.warn('moveEvent:', e.message);
+    alert('일정을 옮기지 못했어요. 다시 시도해 주세요.\n'+(e.message||''));
+  }
 }
 function deleteEvent() {
   const id=document.getElementById('ev-id').value;
