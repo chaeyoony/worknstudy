@@ -961,25 +961,47 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
   <input type="hidden" id="nt-id">
   <input type="text" id="nt-title" placeholder="제목" style="font-size:24px;font-weight:700;border:none;outline:none;padding:14px 24px 8px;background:transparent;color:var(--text);width:100%;flex-shrink:0;box-sizing:border-box;">
   <!-- 에디터 툴바 -->
-  <div id="nt-toolbar" style="display:flex;gap:4px;padding:6px 28px 8px;border-bottom:1px solid var(--border);flex-shrink:0;">
-    <button type="button" onmousedown="event.preventDefault();noteCmd('bold')" title="굵게 (Ctrl+B)"
-      style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:700;color:var(--text);">B</button>
-    <button type="button" onmousedown="event.preventDefault();noteCmd('underline')" title="밑줄 (Ctrl+U)"
-      style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;text-decoration:underline;color:var(--text);">U</button>
-    <button type="button" onmousedown="event.preventDefault();noteCmd('insertUnorderedList')" title="목록"
-      style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:16px;color:var(--text);">•</button>
-    <button type="button" onmousedown="event.preventDefault();noteCmd('insertOrderedList')" title="번호 목록"
-      style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:12px;font-weight:600;color:var(--text);">1.</button>
+  <div id="nt-toolbar" style="display:flex;flex-wrap:wrap;gap:4px;padding:6px 24px 8px;border-bottom:1px solid var(--border);flex-shrink:0;">
+    <button type="button" onmousedown="event.preventDefault();noteCmd('bold')" title="굵게 (Ctrl+B)" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:700;color:var(--text);">B</button>
+    <button type="button" onmousedown="event.preventDefault();noteCmd('underline')" title="밑줄 (Ctrl+U)" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;text-decoration:underline;color:var(--text);">U</button>
+    <button type="button" onmousedown="event.preventDefault();noteCmd('strikeThrough')" title="취소선" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;text-decoration:line-through;color:var(--text);">S</button>
     <div style="width:1px;background:var(--border);margin:4px 2px;"></div>
-    <button type="button" onmousedown="event.preventDefault();noteCmd('strikeThrough')" title="취소선"
-      style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;text-decoration:line-through;color:var(--text);">S</button>
+    <button type="button" onmousedown="event.preventDefault();neList('ul')" title="글머리 목록  ( - 입력 )" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:16px;color:var(--text);">•</button>
+    <button type="button" onmousedown="event.preventDefault();neList('ol')" title="번호 목록  ( 1. 입력 )" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:12px;font-weight:600;color:var(--text);">1.</button>
+    <button type="button" onmousedown="event.preventDefault();neToggle()" title="토글  ( > 입력 )" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:16px;color:var(--text);">▸</button>
+    <button type="button" onmousedown="event.preventDefault();neCalloutBtn()" title="텍스트 박스  ( !! 입력 )" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;color:var(--text);">💡</button>
+    <button type="button" onmousedown="event.preventDefault();neHeading()" title="제목  ( # 입력 )" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:700;color:var(--text);">H</button>
+    <div style="width:1px;background:var(--border);margin:4px 2px;"></div>
+    <button type="button" onmousedown="event.preventDefault();neIndent(-1)" title="내어쓰기 (Shift+Tab)" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:16px;color:var(--text);">⇤</button>
+    <button type="button" onmousedown="event.preventDefault();neIndent(1)" title="들여쓰기 (Tab)" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:16px;color:var(--text);">⇥</button>
+    <div style="width:1px;background:var(--border);margin:4px 2px;"></div>
+    <button type="button" onmousedown="event.preventDefault();neLink()" title="링크 (Ctrl+K)" style="min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;color:var(--text);">🔗</button>
   </div>
   <div id="nt-content" contenteditable="true"
     style="flex:1;min-height:0;border:none;outline:none;padding:14px 24px 28px;font-size:15px;line-height:1.7;background:transparent;color:var(--text);font-family:inherit;overflow-y:auto;word-break:break-word;"
     data-placeholder="내용을 입력하세요..."></div>
 </div>
 <style>
-#nt-content:empty:before { content: attr(data-placeholder); color: var(--sub); pointer-events: none; }
+/* ===== 블록 편집기 (노션 방식) ===== */
+.nb { position: relative; margin: 0; min-height: 1.7em; --ind: 0px; padding-left: var(--ind); word-break: break-word; }
+.nb[data-d="1"] { --ind: 28px; } .nb[data-d="2"] { --ind: 56px; } .nb[data-d="3"] { --ind: 84px; }
+.nb[data-t="ol"], .nb[data-t="ul"], .nb[data-t="toggle"] { padding-left: calc(var(--ind) + 28px); }
+.nb[data-t="ol"]::before, .nb[data-t="ul"]::before, .nb[data-t="toggle"]::before { content: attr(data-m); position: absolute; left: var(--ind); width: 24px; text-align: right; color: var(--sub); user-select: none; -webkit-user-select: none; }
+.nb[data-t="toggle"]::before { color: var(--text); cursor: pointer; }
+.nb[data-t="h1"] { font-size: 1.5em; font-weight: 700; margin: 14px 0 4px; line-height: 1.35; }
+.nb[data-t="h2"] { font-size: 1.25em; font-weight: 700; margin: 12px 0 3px; line-height: 1.4; }
+.nb[data-t="h3"] { font-size: 1.08em; font-weight: 700; margin: 10px 0 2px; line-height: 1.45; }
+.nb[data-t="callout"] { margin: 6px 0 6px var(--ind); padding: 10px 14px 10px 42px; border-radius: 8px; background: #fef9c3; }
+.nb[data-t="callout"][data-c="1"] { background: #e0f2fe; } .nb[data-t="callout"][data-c="2"] { background: #dcfce7; }
+.nb[data-t="callout"][data-c="3"] { background: #fce7f3; } .nb[data-t="callout"][data-c="4"] { background: #f1f5f9; }
+.nb[data-t="callout"]::before { content: attr(data-m); position: absolute; left: 14px; top: 10px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.nb[data-t="callout"].cm::before { content: ""; }
+.nb[data-t="callout"].cm { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; padding-top: 2px; }
+.nb[data-t="callout"]:has(+ .nb.cm) { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: 2px; }
+.nb-hid { display: none; }
+.nb a { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.note-detail .nb[data-t="toggle"] { cursor: pointer; }
+#nt-content[data-empty="1"] .nb:first-child::after { content: "내용을 입력하세요…   ( - 목록 · 1. 번호 · > 토글 · !! 박스 · # 제목 )"; color: var(--sub); position: absolute; left: 0; pointer-events: none; opacity: .8; }
 
 /* 불릿 목록: • → ○ → ▪ */
 #nt-content ul, .note-detail ul              { list-style-type: disc;   padding-left: 22px; margin: 4px 0; }
@@ -2245,120 +2267,444 @@ function toggleNtMeta(open) {
   document.getElementById('nt-caret').textContent = open ? '▴' : '▾';
   updateNtSummary();
 }
+document.getElementById('note-list').addEventListener('click', neDetailClick, true);
 document.getElementById('nt-meta').addEventListener('change', updateNtSummary);
 document.getElementById('nt-meta').addEventListener('input', updateNtSummary);
+// ===== 노트 편집기 (노션처럼 '블록' 단위로 편집) =====
+// 모든 줄은 독립된 블록 <div class="nb" data-t="..." data-d="들여쓰기 0~3">.
+//  data-t: p(문단) h1 h2 h3 ul(글머리) ol(번호) toggle(토글) callout(텍스트 박스)
+// 목록을 중첩 <ol>로 만들지 않고 '깊이(data-d)'만 가진 평평한 구조라서, 엔터·탭·백스페이스·번호 이어가기·되돌리기를 직접 제어할 수 있음.
+// 번호/기호는 편집할 때마다 계산해서 data-m 에 저장 → 저장된 노트는 스타일만으로 같은 모양으로 보임.
+const NE = { el:null, undo:[], redo:[], t:0, kind:'', ready:false };
+const NE_MAXD = 3;
+const NE_CALLOUT = [{bg:'#fef9c3', ic:'💡'},{bg:'#e0f2fe', ic:'ℹ️'},{bg:'#dcfce7', ic:'✅'},{bg:'#fce7f3', ic:'❗'},{bg:'#f1f5f9', ic:'📌'}];
+const neBlocks = () => NE.el ? Array.from(NE.el.children).filter(x=>x.classList && x.classList.contains('nb')) : [];
+const neIsList = t => t==='ol' || t==='ul';
+const neEmpty = b => b.textContent.replace(/[\s\u00a0\u200b]/g,'')==='' && !b.querySelector('img');
+const neD = b => Math.min(parseInt(b.dataset.d)||0, NE_MAXD);
+function neFill(b){
+  // 내용 없는 서식 조각(<a></a>, <b></b>)은 지움 → 링크 끝에서 엔터를 쳐도 다음 줄 글자가 링크에 딸려가지 않음
+  b.querySelectorAll('a,b,strong,i,em,u,s,strike,span,font').forEach(x=>{ if(!x.textContent && !x.querySelector('br,img')) x.remove(); });
+  if(neEmpty(b) && !b.querySelector('br')) b.appendChild(document.createElement('br'));
+}
+function neSetType(b, t, d){
+  if(d===undefined) d = neD(b);
+  b.dataset.t = t;
+  if(d>0) b.dataset.d = String(Math.min(d,NE_MAXD)); else delete b.dataset.d;
+  if(t!=='ol'){ delete b.dataset.s; delete b.dataset.n; }
+  if(!neIsList(t) && t!=='toggle' && t!=='callout') delete b.dataset.m;
+  if(t==='toggle' && !b.dataset.o) b.dataset.o = '1'; if(t!=='toggle') delete b.dataset.o;
+  if(t==='callout' && !b.dataset.c) b.dataset.c = '0'; if(t!=='callout') delete b.dataset.c;
+}
+function neMk(t='p', d=0, html=''){
+  const b = document.createElement('div'); b.className = 'nb'; neSetType(b, t, d);
+  if(html) b.innerHTML = html; neFill(b); return b;
+}
+function neFmt(d, n){
+  if(d===0) return n+'.'; if(d===1) return n+')'; if(d===2) return '('+n+')';
+  return String.fromCharCode(97 + ((n-1)%26)) + '.';
+}
+// ---- 번호·기호·접힘 계산 ----
+function neRenum(){
+  if(!NE.el) return;
+  const cnt = [], typ = [], bs = neBlocks(); let hideD = null;
+  bs.forEach((b,i)=>{
+    const t = b.dataset.t, d = neD(b);
+    if(d>0) b.dataset.d = String(d); else delete b.dataset.d;
+    let hidden = false;
+    if(hideD!==null){ if(d>hideD) hidden = true; else hideD = null; }
+    b.classList.toggle('nb-hid', hidden);
+    if(t==='toggle'){ b.dataset.m = b.dataset.o==='0' ? '▸' : '▾'; if(!hidden && b.dataset.o==='0') hideD = d; }
+    if(t==='callout'){
+      const c = +b.dataset.c||0, p = bs[i-1];
+      b.dataset.m = NE_CALLOUT[c%NE_CALLOUT.length].ic;
+      b.classList.toggle('cm', !!(p && p.dataset.t==='callout' && neD(p)===d && (+p.dataset.c||0)===c));
+    } else b.classList.remove('cm');
+    if(t==='ol' || t==='ul'){
+      cnt.length = d+1; typ.length = d+1;                 // 더 깊은 단계는 새로 시작
+      if(t==='ul'){ typ[d]='ul'; cnt[d]=0; b.dataset.m = ['•','◦','▪','–'][d]; return; }
+      if(typ[d]!=='ol') cnt[d] = 0;
+      let n = (cnt[d]||0) + 1;
+      if(b.dataset.s){ const s = parseInt(b.dataset.s); if(s===n) delete b.dataset.s; else n = s; }
+      cnt[d] = n; typ[d] = 'ol'; b.dataset.n = String(n); b.dataset.m = neFmt(d, n);
+    } else if(!neEmpty(b)){ cnt.length = Math.min(cnt.length, d); typ.length = Math.min(typ.length, d); }  // 내용 있는 다른 블록을 만나면 그 단계의 목록은 끝남(빈 줄은 이어짐)
+  });
+  const one = bs.length===1 && bs[0].dataset.t==='p' && neEmpty(bs[0]);
+  NE.el.dataset.empty = one ? '1' : '0';
+}
+// ---- 선택/커서 ----
+const neSel = () => { const s = getSelection(); return s && s.rangeCount ? s : null; };
+function neBlockOf(node){ while(node && node!==NE.el){ if(node.nodeType===1 && node.classList.contains('nb') && node.parentNode===NE.el) return node; node = node.parentNode; } return null; }
+function neCur(){
+  const s = neSel(); if(!s || !NE.el.contains(s.anchorNode)) return null;
+  let b = neBlockOf(s.anchorNode);
+  if(!b && s.anchorNode===NE.el){ const bs = neBlocks(); b = bs[Math.min(s.anchorOffset, bs.length-1)] || null; }
+  return b;
+}
+function neSelBlocks(){
+  const s = neSel(); if(!s || !NE.el.contains(s.anchorNode)) return [];
+  const r = s.getRangeAt(0), bs = neBlocks();
+  const idx = (node, off, end) => { const b = neBlockOf(node); if(b) return bs.indexOf(b); if(node===NE.el){ let i = end && off>0 ? off-1 : off; return Math.max(0, Math.min(i, bs.length-1)); } return -1; };
+  let a = idx(r.startContainer, r.startOffset, false), z = idx(r.endContainer, r.endOffset, true);
+  if(a<0 || z<0) return []; if(a>z) [a,z] = [z,a];
+  return bs.slice(a, z+1);
+}
+function neSetCaret(b, where){
+  const s = getSelection(), r = document.createRange(), w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+  let n, placed = false;
+  if(where==='start'){ n = w.nextNode(); if(n){ r.setStart(n,0); placed = true; } }
+  else if(where==='end'){ let last = null; while((n = w.nextNode())) last = n; if(last){ r.setStart(last, last.length); placed = true; } }
+  else { let acc = 0; while((n = w.nextNode())){ if(where<=acc+n.length){ r.setStart(n, where-acc); placed = true; break; } acc += n.length; } }
+  if(!placed){ r.setStart(b, where==='start' ? 0 : (b.querySelector('br') && neEmpty(b) ? 0 : b.childNodes.length)); }
+  r.collapse(true); s.removeAllRanges(); s.addRange(r);
+}
+function neAtStart(b){
+  const s = neSel(); if(!s || !s.isCollapsed) return false;
+  const r = document.createRange(); r.selectNodeContents(b); r.setEnd(s.anchorNode, s.anchorOffset);
+  return r.toString().replace(/\u200b/g,'')==='' && !r.cloneContents().querySelector('img');
+}
+function neAtEnd(b){
+  const s = neSel(); if(!s || !s.isCollapsed) return false;
+  const r = document.createRange(); r.selectNodeContents(b); r.setStart(s.anchorNode, s.anchorOffset);
+  return r.toString().replace(/\u200b/g,'')==='';
+}
+function nePos(){
+  const s = neSel(); if(!s || !NE.el.contains(s.anchorNode)) return null;
+  const r = s.getRangeAt(0), bs = neBlocks(); let b = neBlockOf(r.startContainer);
+  if(!b){ b = bs[Math.min(r.startOffset, bs.length-1)]; return b ? { bi: bs.indexOf(b), off: 0 } : null; }
+  const pre = document.createRange(); pre.selectNodeContents(b); pre.setEnd(r.startContainer, r.startOffset);
+  return { bi: bs.indexOf(b), off: pre.toString().length };
+}
+// ---- 되돌리기 (블록 구조를 바꾸는 작업이 많아서 직접 관리) ----
+const neSnap = () => ({ h: NE.el.innerHTML, p: nePos() });
+function neRecord(){
+  const st = neSnap(), top = NE.undo[NE.undo.length-1];
+  if(top && top.h===st.h) return;
+  NE.undo.push(st); if(NE.undo.length>200) NE.undo.shift(); NE.redo.length = 0;
+}
+function neRestore(st){
+  NE.el.innerHTML = st.h; neNormalize(); neRenum();
+  const bs = neBlocks(); if(st.p && bs[st.p.bi]) neSetCaret(bs[st.p.bi], st.p.off);
+}
+function neUndo(){ if(!NE.undo.length) return; NE.redo.push(neSnap()); neRestore(NE.undo.pop()); NE.kind = ''; }
+function neRedo(){ if(!NE.redo.length) return; NE.undo.push(neSnap()); neRestore(NE.redo.pop()); NE.kind = ''; }
+function neBurst(type){   // 연속 타이핑은 한 덩어리로 묶어서 되돌리기
+  const kind = /^insert(Text|CompositionText)$/.test(type) ? 'ins' : /^delete/.test(type) ? 'del' : type, now = Date.now();
+  if(kind!==NE.kind || now-NE.t>800) neRecord();
+  NE.kind = kind; NE.t = now;
+}
+// ---- 구조 정리: 브라우저가 멋대로 만든 줄을 블록으로 ----
+function neNormalize(){
+  const el = NE.el, s = neSel(); const ai = s ? { n: s.anchorNode, o: s.anchorOffset } : null;
+  let cur = null, changed = false;
+  Array.from(el.childNodes).forEach(n=>{
+    if(n.nodeType===1 && n.classList.contains('nb')){ cur = null; return; }
+    if(n.nodeType===1 && /^(DIV|P|H[1-6]|LI)$/.test(n.nodeName)){
+      const b = neMk('p'); b.innerHTML = ''; while(n.firstChild) b.appendChild(n.firstChild); neFill(b); n.replaceWith(b); cur = null; changed = true; return; }
+    if(n.nodeType===1 && /^(OL|UL)$/.test(n.nodeName)){ const t = document.createElement('div'); t.innerHTML = neLegacy(n.outerHTML); Array.from(t.childNodes).forEach(c=>el.insertBefore(c, n)); n.remove(); cur = null; changed = true; return; }
+    if(n.nodeType===3 && !n.textContent){ n.remove(); return; }
+    if(!cur){ cur = neMk('p'); cur.innerHTML = ''; el.insertBefore(cur, n); }
+    cur.appendChild(n); changed = true;
+  });
+  neBlocks().forEach(b=>{   // 블록 안에 들어간 블록 태그는 풀어서 줄바꿈으로
+    b.querySelectorAll('div,p,ol,ul,li,h1,h2,h3').forEach(x=>{
+      const br = /^(DIV|P|LI)$/.test(x.nodeName) && x.nextSibling ? document.createElement('br') : null;
+      while(x.firstChild) x.parentNode.insertBefore(x.firstChild, x); if(br) x.parentNode.insertBefore(br, x); x.remove(); changed = true; });
+    neFill(b);
+  });
+  if(!neBlocks().length){ el.appendChild(neMk('p')); changed = true; }
+  if(changed && ai && ai.n && el.contains(ai.n)){ try{ const r = document.createRange(); r.setStart(ai.n, Math.min(ai.o, ai.n.nodeType===3 ? ai.n.length : ai.n.childNodes.length)); r.collapse(true); s.removeAllRanges(); s.addRange(r); }catch(e){} }
+}
+// ---- 기존(예전 방식) 노트를 블록으로 변환 ----
+function neLegacy(html){
+  const root = document.createElement('div'); root.innerHTML = html || '';
+  const out = []; let buf = [];
+  const flush = () => { if(buf.length){ const h = buf.join('').replace(/^(\s|<br\s*\/?>)+|(\s|<br\s*\/?>)+$/g,''); out.push(neMk('p', 0, h||'')); buf = []; } };
+  const isBlockEl = n => n.nodeType===1 && /^(DIV|P|OL|UL|LI|H[1-6]|BLOCKQUOTE)$/.test(n.nodeName);
+  const inlineOf = el => { const c = el.cloneNode(true); c.querySelectorAll('ol,ul').forEach(x=>x.remove()); c.querySelectorAll('.ol-marker').forEach(x=>x.remove()); return c.innerHTML; };
+  function list(el, level){
+    const t = el.nodeName==='OL' ? 'ol' : 'ul';
+    Array.from(el.children).forEach(ch=>{
+      if(ch.nodeName==='LI'){ out.push(neMk(t, Math.min(level, NE_MAXD), inlineOf(ch))); Array.from(ch.children).filter(x=>/^(OL|UL)$/.test(x.nodeName)).forEach(x=>list(x, level+1)); }
+      else if(/^(OL|UL)$/.test(ch.nodeName)) list(ch, level+1);
+    });
+  }
+  function walk(nodes){
+    nodes.forEach(n=>{
+      if(/^(OL|UL)$/.test(n.nodeName||'')){ flush(); list(n, 0); }
+      else if(isBlockEl(n)){ flush(); if(Array.from(n.children).some(isBlockEl)) walk(Array.from(n.childNodes)); else { const h = n.innerHTML.replace(/<br\s*\/?>/gi,'\n'); h.split('\n').forEach(line=>out.push(neMk('p', 0, line.trim() ? line : ''))); } }
+      else if(n.nodeName==='BR'){ flush(); }
+      else buf.push(n.nodeType===3 ? n.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;') : n.outerHTML);
+    });
+    flush();
+  }
+  walk(Array.from(root.childNodes));
+  const wrap = document.createElement('div'); out.forEach(b=>wrap.appendChild(b)); return wrap.innerHTML;
+}
+function neLoad(html){
+  const el = NE.el; NE.undo = []; NE.redo = []; NE.kind = '';
+  el.innerHTML = (html && /class="nb[ "]/.test(html)) ? html : neLegacy(html);
+  neNormalize(); neRenum();
+}
+function neHtml(){
+  const bs = neBlocks().map(b=>b.cloneNode(true));
+  while(bs.length && bs[bs.length-1].dataset.t==='p' && neEmpty(bs[bs.length-1])) bs.pop();
+  bs.forEach(b=>b.querySelectorAll('a[href]').forEach(a=>{ a.target = '_blank'; a.rel = 'noopener noreferrer'; }));
+  return bs.map(b=>b.outerHTML).join('');
+}
+// ---- 엔터: 블록 나누기 ----
+function neDelSel(){   // 여러 블록에 걸친 선택 삭제
+  const s = neSel(); if(!s) return; const r = s.getRangeAt(0); if(r.collapsed) return;
+  const bs = neBlocks(); let a = neBlockOf(r.startContainer), z = neBlockOf(r.endContainer);
+  if(!a) a = bs[Math.min(r.startOffset, bs.length-1)]; if(!z) z = bs[Math.max(0, Math.min(r.endOffset-1, bs.length-1))];
+  if(!a || !z) return;
+  if(a===z){ r.deleteContents(); neFill(a); return; }
+  const sr = document.createRange(), er = document.createRange();
+  if(neBlockOf(r.startContainer)) sr.setStart(r.startContainer, r.startOffset); else sr.setStart(a, 0); sr.setEnd(a, a.childNodes.length);
+  er.setStart(z, 0); if(neBlockOf(r.endContainer)) er.setEnd(r.endContainer, r.endOffset); else er.setEnd(z, z.childNodes.length);
+  sr.deleteContents(); er.deleteContents();
+  const ia = bs.indexOf(a), iz = bs.indexOf(z); for(let i=ia+1;i<iz;i++) bs[i].remove();
+  neJoin(a, z);
+}
+function neJoin(a, z){   // z의 내용을 a 끝에 붙이고 z 삭제, 커서는 이음새에
+  if(neEmpty(a)) Array.from(a.querySelectorAll('br')).forEach(x=>x.remove());
+  const mark = document.createTextNode(''); a.appendChild(mark);
+  while(z.firstChild){ if(z.firstChild.nodeName==='BR' && z.childNodes.length===1){ z.removeChild(z.firstChild); break; } a.appendChild(z.firstChild); }
+  z.remove(); neFill(a);
+  const s = getSelection(), r = document.createRange(); r.setStart(mark, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+}
+function neSubtreeEnd(b){   // b의 하위 블록(더 깊은 블록)들 맨 끝
+  const bs = neBlocks(); let i = bs.indexOf(b), d = neD(b), last = b;
+  for(i=i+1;i<bs.length && neD(bs[i])>d;i++) last = bs[i];
+  return last;
+}
+function neEnter(){
+  const s = neSel(); if(!s) return;
+  neRecord(); NE.kind = '';
+  neDelSel();
+  const b = neCur(); if(!b) return;
+  const r = neSel().getRangeAt(0), t = b.dataset.t, d = neD(b), empty = neEmpty(b);
+  if((neIsList(t) || t==='toggle' || t==='callout') && empty){      // 빈 항목에서 엔터: 한 단계 내어쓰기 → 목록 탈출
+    if(d>0) neSetType(b, t, d-1); else neSetType(b, 'p', 0);
+    neRenum(); neSetCaret(b, 'start'); return; }
+  if(t==='p' && empty && d>0){ neSetType(b, 'p', d-1); neRenum(); neSetCaret(b, 'start'); return; }
+  const tail = document.createRange();
+  if(b.contains(r.startContainer) && r.startContainer!==NE.el) tail.setStart(r.startContainer, r.startOffset); else tail.setStart(b, 0);
+  tail.setEnd(b, b.childNodes.length);
+  const frag = tail.extractContents();
+  let nt = 'p', nd = d, after = b; const nb = neMk('p');
+  if(neIsList(t)){ nt = t; }
+  else if(t==='callout'){ nt = 'callout'; nb.dataset.c = b.dataset.c || '0'; }
+  else if(t==='toggle'){
+    if(b.dataset.o==='0'){ after = neSubtreeEnd(b); nd = d; } else { nd = Math.min(d+1, NE_MAXD); }   // 열린 토글: 안쪽 줄 / 닫힌 토글: 바로 아래 같은 단계
+  }
+  neSetType(nb, nt, nd); nb.innerHTML = ''; nb.appendChild(frag);
+  neFill(nb); neFill(b); after.after(nb);
+  neRenum(); neSetCaret(nb, 'start');
+}
+// ---- 백스페이스·딜리트 ----
+function neBackspace(){
+  const b = neCur(); if(!b) return false; const s = neSel();
+  if(!s.isCollapsed){ neRecord(); NE.kind=''; neDelSel(); neRenum(); return true; }
+  if(!neAtStart(b)) return false;
+  const t = b.dataset.t, d = neD(b);
+  neRecord(); NE.kind = '';
+  if(t!=='p'){ if(neIsList(t) && d>0) neSetType(b, t, d-1); else neSetType(b, 'p', d); neRenum(); neSetCaret(b, 'start'); return true; }
+  if(d>0){ neSetType(b, 'p', d-1); neRenum(); neSetCaret(b, 'start'); return true; }
+  const prev = b.previousElementSibling;
+  if(!prev || !prev.classList.contains('nb') || prev.classList.contains('nb-hid')) return true;
+  neJoin(prev, b); neRenum(); return true;
+}
+function neDelete(){
+  const b = neCur(); if(!b) return false; const s = neSel();
+  if(!s.isCollapsed){ neRecord(); NE.kind=''; neDelSel(); neRenum(); return true; }
+  if(!neAtEnd(b)) return false;
+  const next = b.nextElementSibling; if(!next || !next.classList.contains('nb')) return true;
+  if(next.classList.contains('nb-hid')) return true;
+  neRecord(); NE.kind = ''; neJoin(b, next); neRenum(); return true;
+}
+// ---- 들여쓰기(탭) / 목록·블록 변환 ----
+function nePrevBlock(b){   // 바로 위 블록(빈 줄은 건너뜀)
+  let p = b.previousElementSibling;
+  while(p && neEmpty(p) && p.dataset.t==='p') p = p.previousElementSibling;
+  return p && p.classList.contains('nb') ? p : null;
+}
+function neIndent(delta){
+  const bs = neSelBlocks(); if(!bs.length) return; neRecord(); NE.kind = '';
+  bs.forEach(b=>{
+    const t = b.dataset.t, d = neD(b);
+    if(delta>0){ const p = nePrevBlock(b); const max = p ? neD(p)+1 : 0; if(d+1<=Math.min(max, NE_MAXD)) b.dataset.d = String(d+1); }
+    else { if(d>0) b.dataset.d = String(d-1); else if(t!=='p') neSetType(b, 'p', 0); }
+  });
+  neRenum();
+}
+function neList(type){   // 같은 종류면 해제, 아니면 변환 (들여쓰기는 유지)
+  const bs = neSelBlocks(); if(!bs.length) return; neRecord(); NE.kind = '';
+  const same = bs.every(b=>b.dataset.t===type);
+  bs.forEach(b=>neSetType(b, same ? 'p' : type));
+  neRenum();
+}
+function neHeading(){
+  const bs = neSelBlocks(); if(!bs.length) return; neRecord(); NE.kind = '';
+  const order = ['p','h1','h2','h3']; 
+  bs.forEach(b=>{ const i = order.indexOf(b.dataset.t); neSetType(b, order[(i<0?0:i+1)%order.length]); });
+  neRenum();
+}
+// ---- 마크다운 단축키: "- " "1. " "5) " "# " "> " "!! " ----
+function neShortcut(){
+  const b = neCur(), s = neSel(); if(!b || !s || !s.isCollapsed) return false;
+  const t = b.dataset.t; if(!(t==='p' || neIsList(t))) return false;
+  const r = s.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(b); pre.setEnd(r.endContainer, r.endOffset);
+  const txt = pre.toString().replace(/\u00a0/g,' ');
+  const m = txt.match(/^(#{1,3}|[-*•]|>|!!|(\d{1,3})[.)]) $/); if(!m) return false;
+  if((m[1][0]==='#' || m[1]==='>' || m[1]==='!!') && t!=='p') return false;
+  neRecord(); NE.kind = '';               // '- ' 까지 입력된 상태를 기록 → Ctrl+Z 하면 입력한 글자로 돌아감
+  pre.deleteContents(); neFill(b);
+  const d = neD(b);
+  if(m[1][0]==='#') neSetType(b, 'h'+m[1].length, d);
+  else if(m[1]==='>') { b.dataset.o = '1'; neSetType(b, 'toggle', d); }
+  else if(m[1]==='!!') neSetType(b, 'callout', d);
+  else if(m[2]){
+    const N = parseInt(m[2]); neSetType(b, 'ol', d); delete b.dataset.s; neRenum();
+    if(+b.dataset.n !== N){ b.dataset.s = String(N); }   // 입력한 번호가 이어지는 번호와 다르면 그 번호부터 다시 시작
+  } else neSetType(b, 'ul', d);
+  neRenum(); neSetCaret(b, 'start'); return true;
+}
+// ---- 링크 ----
+function neUrl(u){   // 안전한 주소만 허용 (javascript: 등은 거부)
+  u = (u||'').trim(); if(!u || /\s/.test(u)) return '';
+  if(/^(https?:\/\/|mailto:|tel:)/i.test(u)) return u;
+  if(/^www\./i.test(u) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u)) return 'https://'+u;
+  return '';
+}
+const neEsc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function neLink(){
+  const s = neSel(); if(!s || !NE.el.contains(s.anchorNode)) return;
+  const saved = s.getRangeAt(0).cloneRange();
+  const an = s.anchorNode.nodeType===3 ? s.anchorNode.parentElement : s.anchorNode, a = an && an.closest ? an.closest('a') : null;
+  if(saved.collapsed && !a){ alert('링크를 걸 글자를 먼저 선택해 주세요.\n(주소를 복사해서 붙여넣으면 자동으로 링크가 돼요)'); return; }
+  const input = prompt('링크 주소를 입력하세요 (비우면 링크가 삭제돼요)', a ? a.getAttribute('href') : 'https://');
+  if(input===null) return;
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(saved);
+  const url = neUrl(input); neRecord(); NE.kind = '';
+  if(!url){ if(a){ const r = document.createRange(); r.selectNodeContents(a); sel.removeAllRanges(); sel.addRange(r); document.execCommand('unlink'); } else if(input.trim()) alert('올바른 주소가 아니에요.'); return; }
+  if(a) a.setAttribute('href', url); else document.execCommand('createLink', false, url);
+}
+// ---- 붙여넣기: 글자만 받아서 줄마다 블록으로 (주소는 자동 링크) ----
+function nePaste(e){
+  e.preventDefault();
+  const text = (e.clipboardData||window.clipboardData).getData('text/plain').replace(/\r/g,''); if(!text) return;
+  neRecord(); NE.kind = '';
+  const one = text.trim(), url = /^(https?:\/\/|www\.)\S+$/i.test(one) ? neUrl(one) : '';
+  const s = neSel();
+  if(url){
+    if(s && !s.isCollapsed) document.execCommand('createLink', false, url);
+    else document.execCommand('insertHTML', false, `<a href="${neEsc(url)}">${neEsc(one)}</a>&nbsp;`);
+    return;
+  }
+  const lines = text.split('\n');
+  if(lines.length===1){ document.execCommand('insertText', false, text); return; }
+  neDelSel(); const b = neCur(); if(!b) return;
+  const r = neSel().getRangeAt(0), tail = document.createRange();
+  if(b.contains(r.startContainer) && r.startContainer!==NE.el) tail.setStart(r.startContainer, r.startOffset); else tail.setStart(b, 0);
+  tail.setEnd(b, b.childNodes.length);
+  const frag = tail.extractContents(), wasEmpty = neEmpty(b) && !frag.textContent.trim(); let last = b;
+  const parse = line => {   // 줄 앞의 "1. " "- " "# " 와 들여쓰기를 블록 서식으로
+    let m, t = 'p', d = Math.min(Math.floor(line.match(/^(\s*)/)[1].length/2), NE_MAXD), x, sv = '';
+    line = line.trim();
+    if((m = line.match(/^(\d{1,3})[.)]\s+(.*)$/))){ t = 'ol'; sv = m[1]; x = m[2]; }
+    else if((m = line.match(/^[-*•]\s+(.*)$/))){ t = 'ul'; x = m[1]; }
+    else if((m = line.match(/^(#{1,3})\s+(.*)$/))){ t = 'h'+m[1].length; x = m[2]; }
+    else x = line;
+    return { t, d, x, sv };
+  };
+  const apply = (blk, line) => { const o = parse(line); neSetType(blk, o.t, Math.max(neD(blk), o.d)); if(o.sv) blk.dataset.s = o.sv; blk.textContent = o.x; neFill(blk); };
+  if(wasEmpty){ apply(b, lines[0]); }
+  else { if(neEmpty(b)) Array.from(b.querySelectorAll('br')).forEach(x=>x.remove()); b.appendChild(document.createTextNode(lines[0])); }
+  lines.slice(1).forEach(line=>{ const nb = neMk('p'); apply(nb, line); last.after(nb); last = nb; });
+  const mark = document.createTextNode(''); Array.from(last.querySelectorAll('br')).forEach(x=>x.remove());
+  last.appendChild(mark); last.appendChild(frag); neFill(last);
+  const sel = getSelection(), rr = document.createRange(); rr.setStart(mark, 0); rr.collapse(true); sel.removeAllRanges(); sel.addRange(rr);
+  neRenum();
+}
+// ---- 이벤트 연결 ----
+function neInit(){
+  const el = document.getElementById('nt-content'); if(NE.ready) return;
+  NE.el = el; NE.ready = true;
+  el.addEventListener('beforeinput', e=>{
+    const it = e.inputType;
+    if(it==='historyUndo'){ e.preventDefault(); neUndo(); return; }
+    if(it==='historyRedo'){ e.preventDefault(); neRedo(); return; }
+    if(it==='insertParagraph'){ e.preventDefault(); neEnter(); return; }
+    if(it==='deleteContentBackward' && !e.isComposing){ if(neBackspace()) e.preventDefault(); else neBurst(it); return; }
+    if(it==='deleteContentForward' && !e.isComposing){ if(neDelete()) e.preventDefault(); else neBurst(it); return; }
+    if(it==='deleteByCut'){ const s = neSel(); if(s && !s.isCollapsed){ e.preventDefault(); neRecord(); NE.kind=''; neDelSel(); neRenum(); } return; }
+    if(/^insert(Text|CompositionText)$/.test(it)){ const s = neSel(); if(s && !s.isCollapsed && !e.isComposing){ neRecord(); NE.kind=''; neDelSel(); } else neBurst(it); return; }
+    neBurst(it);
+  });
+  el.addEventListener('input', e=>{
+    if(!e.isComposing){
+      if(Array.from(el.childNodes).some(n=>!(n.nodeType===1 && n.classList.contains('nb')))) neNormalize();
+      if(e.inputType==='insertText' && e.data===' ') neShortcut();
+    }
+    neRenum();
+  });
+  el.addEventListener('compositionend', ()=>{ neNormalize(); neRenum(); });
+  el.addEventListener('paste', nePaste);
+  el.addEventListener('drop', e=>e.preventDefault());
+  el.addEventListener('keydown', e=>{
+    const mod = e.ctrlKey || e.metaKey, k = (e.key||'').toLowerCase();
+    if(mod && !e.altKey && k==='z'){ e.preventDefault(); e.shiftKey ? neRedo() : neUndo(); return; }
+    if(mod && !e.altKey && k==='y'){ e.preventDefault(); neRedo(); return; }
+    if(mod && k==='b'){ e.preventDefault(); noteCmd('bold'); return; }
+    if(mod && k==='u'){ e.preventDefault(); noteCmd('underline'); return; }
+    if(mod && k==='k'){ e.preventDefault(); neLink(); return; }
+    if(e.key==='Tab'){ e.preventDefault(); neIndent(e.shiftKey ? -1 : 1); return; }
+  });
+  // 토글 화살표·텍스트박스 아이콘 누르기 / Ctrl+클릭으로 링크 열기 / 빈 곳 눌러 맨 아래에 쓰기
+  el.addEventListener('mousedown', e=>{
+    if(e.target===el){
+      e.preventDefault(); const bs = neBlocks(), last = bs[bs.length-1];
+      if(last && (last.dataset.t!=='p' || !neEmpty(last))){ const nb = neMk('p'); last.after(nb); neRenum(); neSetCaret(nb, 'start'); } else if(last) neSetCaret(last, 'start');
+      return;
+    }
+    const b = neBlockOf(e.target); if(!b) return;
+    const t = b.dataset.t, x = e.clientX - b.getBoundingClientRect().left, ind = neD(b)*28;
+    if(t==='toggle' && x>=ind && x<ind+28){ e.preventDefault(); neRecord(); b.dataset.o = b.dataset.o==='0' ? '1' : '0'; neRenum(); }
+    else if(t==='callout' && x>=0 && x<38){
+      e.preventDefault(); neRecord();   // 같은 박스(이어진 줄)는 색이 함께 바뀜
+      const bs = neBlocks(); let i = bs.indexOf(b); while(i>0 && bs[i].classList.contains('cm')) i--;
+      const nc = String(((+bs[i].dataset.c||0)+1)%NE_CALLOUT.length);
+      do { bs[i].dataset.c = nc; i++; } while(bs[i] && bs[i].classList.contains('cm') && bs[i].dataset.t==='callout');
+      neRenum();
+    }
+  });
+  el.addEventListener('click', e=>{ const a = e.target.closest && e.target.closest('a'); if(a && (e.ctrlKey||e.metaKey)){ e.preventDefault(); window.open(a.href, '_blank', 'noopener'); } });
+  document.getElementById('nt-title').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); const bs = neBlocks(); el.focus(); neSetCaret(bs[0], 'start'); } });
+}
+function noteCmd(cmd){ if(!NE.el) return; NE.el.focus(); neRecord(); NE.kind = ''; document.execCommand(cmd, false, null); }
+// 저장된 노트를 펼쳐 볼 때: 토글 접고 펴기, 링크 누를 때 카드가 접히지 않게
+function neDetailClick(e){
+  const a = e.target.closest && e.target.closest('a'); if(a){ e.stopPropagation(); return; }
+  const b = e.target.closest && e.target.closest('.note-detail .nb[data-t="toggle"]'); if(!b) return;
+  e.stopPropagation(); b.dataset.o = b.dataset.o==='0' ? '1' : '0';
+  const box = b.closest('.note-detail'), bs = Array.from(box.querySelectorAll(':scope > .nb')); let hideD = null;
+  bs.forEach(x=>{ const d = parseInt(x.dataset.d)||0; let hid = false; if(hideD!==null){ if(d>hideD) hid = true; else hideD = null; } x.classList.toggle('nb-hid', hid);
+    if(x.dataset.t==='toggle'){ x.dataset.m = x.dataset.o==='0' ? '▸' : '▾'; if(!hid && x.dataset.o==='0') hideD = d; } });
+}
+
 function openNoteEditor() {
   const ed = document.getElementById('note-editor');
   ed.style.display = 'flex';
   ed.style.paddingBottom = '';
-  const c = document.getElementById('nt-content');
+  neInit();
   // 새 노트는 설정을 펼쳐서 시작, 기존 노트는 접어서 시작. 본문을 누르면 접혀서 글쓰기 칸이 넓어짐
   toggleNtMeta(!document.getElementById('nt-id').value);
-  c.onfocus = () => toggleNtMeta(false);
-  c.onkeydown = e => {
-    // Ctrl+B / Ctrl+U 단축키
-    if((e.ctrlKey||e.metaKey)&&e.key==='b'){e.preventDefault();noteCmd('bold');return;}
-    if((e.ctrlKey||e.metaKey)&&e.key==='u'){e.preventDefault();noteCmd('underline');return;}
-
-    // Enter: 빈 목록 항목에서 누르면 목록 탈출
-    if(e.key==='Enter' && !e.shiftKey) {
-      const sel = window.getSelection();
-      const li = sel.anchorNode?.parentElement?.closest('li');
-      if(li && li.textContent.trim()==='') {
-        e.preventDefault();
-        document.execCommand('outdent', false, null);
-        // 여전히 li 안에 있으면 한 번 더 탈출
-        const still = !!window.getSelection().anchorNode?.parentElement?.closest('li');
-        if(still) document.execCommand('outdent', false, null);
-        return;
-      }
-    }
-    // Shift+Enter: 줄바꿈만 (목록 새 항목 X)
-    if(e.key==='Enter' && e.shiftKey) {
-      e.preventDefault();
-      document.execCommand('insertLineBreak', false, null);
-      return;
-    }
-
-    // Tab: 목록 안에서는 들여쓰기, 밖에서는 공백 4칸
-    if(e.key==='Tab') {
-      e.preventDefault();
-      const sel = window.getSelection();
-      if(!sel.rangeCount) return;
-      // anchorNode가 텍스트노드일 수도, 요소 자체일 수도 있음
-      const anchor = sel.anchorNode;
-      const anchorEl = anchor?.nodeType === 3 ? anchor.parentElement : anchor;
-      const li = anchorEl?.tagName === 'LI' ? anchorEl : anchorEl?.closest('li');
-      if(!li) {
-        if(!e.shiftKey) document.execCommand('insertText', false, '    ');
-        return;
-      }
-      if(e.shiftKey) {
-        // 상위로 — 현재 li를 부모 li 다음으로 이동
-        const parentOl = li.parentElement;
-        const grandLi = parentOl?.parentElement;
-        if(grandLi && grandLi.tagName==='LI') {
-          const grandOl = grandLi.parentElement;
-          grandOl.insertBefore(li, grandLi.nextSibling);
-          if(parentOl.children.length===0) parentOl.remove();
-          const r = document.createRange();
-          r.selectNodeContents(li); r.collapse(true);
-          sel.removeAllRanges(); sel.addRange(r);
-        }
-      } else {
-        // 하위로 — 이전 형제 li 안으로 이동
-        const prevLi = li.previousElementSibling;
-        if(prevLi) {
-          const listTag = li.parentElement.tagName; // 'OL' or 'UL'
-          let subOl = Array.from(prevLi.children).find(c=>c.tagName===listTag);
-          if(!subOl) { subOl = document.createElement(listTag); prevLi.appendChild(subOl); }
-          subOl.appendChild(li);
-          const r = document.createRange();
-          const fc = li.firstChild;
-          if(fc && fc.nodeType===3) r.setStart(fc, fc.length);
-          else r.setStart(li, 0);
-          r.collapse(true);
-          sel.removeAllRanges(); sel.addRange(r);
-        }
-      }
-      return;
-    }
-
-    // Space: 줄 앞에 '- ' → 불릿, '1. ' → 번호 목록 자동 변환
-    if(e.key===' ') {
-      const sel = window.getSelection();
-      const node = sel.anchorNode;
-      if(node?.nodeType===3) {
-        const before = node.textContent.substring(0, sel.anchorOffset);
-        if(before==='-' || /^\d+\.$/.test(before)) {
-          e.preventDefault();
-          // 삭제 전에 부모 블록 미리 저장
-          let block = node;
-          while(block && block.parentElement && block.parentElement !== c) block = block.parentElement;
-          // 트리거 문자 삭제
-          const range = sel.getRangeAt(0);
-          range.setStart(node, 0); range.deleteContents();
-          // 리스트 생성 및 삽입
-          const list = document.createElement(before==='-'?'ul':'ol');
-          const li = document.createElement('li');
-          list.appendChild(li);
-          if(block && block !== c && block.parentElement === c) {
-            if(block.textContent.trim()==='') block.replaceWith(list);
-            else block.after(list);
-          } else {
-            const r = sel.getRangeAt(0); r.collapse(false); r.insertNode(list);
-          }
-          // 커서를 li 안으로
-          const r2 = document.createRange();
-          r2.setStart(li, 0); r2.collapse(true);
-          sel.removeAllRanges(); sel.addRange(r2);
-          return;
-        }
-      }
-    }
-  };
+  document.getElementById('nt-content').onfocus = () => toggleNtMeta(false);
   setTimeout(()=>document.getElementById('nt-title').focus(), 100);
 }
+function neToggle(){ const bs = neSelBlocks(); if(!bs.length) return; neRecord(); NE.kind=''; const same = bs.every(b=>b.dataset.t==='toggle'); bs.forEach(b=>neSetType(b, same?'p':'toggle')); neRenum(); }
+function neCalloutBtn(){ const bs = neSelBlocks(); if(!bs.length) return; neRecord(); NE.kind=''; const same = bs.every(b=>b.dataset.t==='callout'); bs.forEach(b=>neSetType(b, same?'p':'callout')); neRenum(); }
 function closeNoteEditor() {
   document.getElementById('note-editor').style.display = 'none';
   renderNotes();
@@ -2387,7 +2733,7 @@ function openNoteModal(){
   document.getElementById('nt-group').innerHTML=DB.noteGroups.map(g=>`<option>${g}</option>`).join('');
   document.getElementById('nt-date').value=todayStr();
   document.getElementById('nt-time').value='';
-  document.getElementById('nt-content').innerHTML='';
+  neInit(); neLoad('');
   document.getElementById('nt-del-btn').style.display='none';
   updateNtSubject();
   openNoteEditor();
@@ -2399,20 +2745,19 @@ function editNote(id){
   document.getElementById('nt-group').innerHTML=DB.noteGroups.map(g=>`<option ${g===n.group?'selected':''}>${g}</option>`).join('');
   document.getElementById('nt-date').value=n.date;
   document.getElementById('nt-time').value=n.time||'';
-  document.getElementById('nt-content').innerHTML=n.content||'';
+  neInit(); neLoad(n.content||'');
   document.getElementById('nt-del-btn').style.display='';
   const currItem = (DB.curriculum||[]).find(c=>c.name===n.subject);
   const savedSem = currItem?`${currItem.year}_${currItem.sem}`:'';
   updateNtSubject(n.subject||'', savedSem);
   openNoteEditor();
 }
-function noteCmd(cmd) { document.getElementById('nt-content').focus(); document.execCommand(cmd, false, null); }
 function saveNote(){
   const id=document.getElementById('nt-id').value;
   const group=document.getElementById('nt-group').value;
   const subjectEl=document.getElementById('nt-subject');
   const subject=(subjectEl.style.display!=='none'&&subjectEl.value)||null;
-  const obj={id:id||uid(),title:document.getElementById('nt-title').value.trim(),group,date:document.getElementById('nt-date').value,time:document.getElementById('nt-time').value,content:document.getElementById('nt-content').innerHTML,subject};
+  const obj={id:id||uid(),title:document.getElementById('nt-title').value.trim(),group,date:document.getElementById('nt-date').value,time:document.getElementById('nt-time').value,content:neHtml(),subject};
   if(!obj.title||!obj.date)return alert('제목과 날짜를 입력하세요.');
   if(id){const i=DB.notes.findIndex(x=>x.id===id);DB.notes[i]=obj;}else DB.notes.push(obj);
   persist('notes');closeNoteEditor();
