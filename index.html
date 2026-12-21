@@ -941,18 +941,21 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
 <div id="note-editor" style="display:none;position:fixed;inset:0;background:var(--card);z-index:200;display:none;flex-direction:column;">
   <div id="note-editor-header" style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--card);flex-shrink:0;">
     <button onclick="closeNoteEditor()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--sub);padding:0 4px;">←</button>
-    <div style="flex:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;">
-      <select id="nt-group" onchange="updateNtSubject()" style="font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
-      <select id="nt-sem" onchange="updateNtSubject(document.getElementById('nt-subject').value,this.value)" style="display:none;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
-      <select id="nt-subject" style="display:none;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
-      <input type="date" id="nt-date" style="font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
-      <input type="time" id="nt-time" style="font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
-    </div>
+    <button id="nt-meta-btn" type="button" onclick="toggleNtMeta()" title="그룹·학기·과목·날짜 설정 펼치기/접기" style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--text);cursor:pointer;text-align:left;font-family:inherit;">
+      <span id="nt-summary" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><span id="nt-caret" style="color:var(--sub);flex-shrink:0;">▾</span>
+    </button>
     <button id="nt-del-btn" onclick="deleteNote()" style="background:none;border:none;font-size:13px;color:var(--danger);cursor:pointer;padding:6px 10px;display:none;">삭제</button>
     <button onclick="saveNote()" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer;">저장</button>
   </div>
+  <div id="nt-meta" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--bg);flex-shrink:0;">
+      <select id="nt-group" onchange="updateNtSubject()" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
+      <select id="nt-sem" onchange="updateNtSubject(document.getElementById('nt-subject').value,this.value)" style="display:none;width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
+      <select id="nt-subject" style="display:none;width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
+      <input type="date" id="nt-date" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
+      <input type="time" id="nt-time" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
+      </div>
   <input type="hidden" id="nt-id">
-  <input type="text" id="nt-title" placeholder="제목" style="font-size:26px;font-weight:700;border:none;outline:none;padding:24px 28px 12px;background:transparent;color:var(--text);width:100%;flex-shrink:0;box-sizing:border-box;">
+  <input type="text" id="nt-title" placeholder="제목" style="font-size:24px;font-weight:700;border:none;outline:none;padding:14px 24px 8px;background:transparent;color:var(--text);width:100%;flex-shrink:0;box-sizing:border-box;">
   <!-- 에디터 툴바 -->
   <div id="nt-toolbar" style="display:flex;gap:4px;padding:6px 28px 8px;border-bottom:1px solid var(--border);flex-shrink:0;">
     <button type="button" onmousedown="event.preventDefault();noteCmd('bold')" title="굵게 (Ctrl+B)"
@@ -968,7 +971,7 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
       style="width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:14px;text-decoration:line-through;color:var(--text);">S</button>
   </div>
   <div id="nt-content" contenteditable="true"
-    style="flex:1;border:none;outline:none;padding:16px 28px 28px;font-size:15px;line-height:1.7;background:transparent;color:var(--text);font-family:inherit;overflow-y:auto;word-break:break-word;"
+    style="flex:1;min-height:0;border:none;outline:none;padding:14px 24px 28px;font-size:15px;line-height:1.7;background:transparent;color:var(--text);font-family:inherit;overflow-y:auto;word-break:break-word;"
     data-placeholder="내용을 입력하세요..."></div>
 </div>
 <style>
@@ -2193,11 +2196,32 @@ function deleteGroup(i) {
   renderGroupMgrList();
   renderNotes();
 }
+function updateNtSummary() {
+  const g = document.getElementById('nt-group').value, parts = [g];
+  const sem = document.getElementById('nt-sem'), sub = document.getElementById('nt-subject');
+  if(sem.style.display!=='none' && sem.value) parts.push(sem.options[sem.selectedIndex].text);
+  if(sub.style.display!=='none' && sub.value) parts.push(sub.value);
+  const d = document.getElementById('nt-date').value, t = document.getElementById('nt-time').value;
+  if(d) parts.push(d.slice(5).replace('-','/') + (t ? ' '+t : ''));
+  document.getElementById('nt-summary').textContent = parts.filter(Boolean).join(' · ') || '설정';
+}
+function toggleNtMeta(open) {
+  const el = document.getElementById('nt-meta');
+  if(typeof open !== 'boolean') open = el.style.display === 'none';
+  el.style.display = open ? 'flex' : 'none';
+  document.getElementById('nt-caret').textContent = open ? '▴' : '▾';
+  updateNtSummary();
+}
+document.getElementById('nt-meta').addEventListener('change', updateNtSummary);
+document.getElementById('nt-meta').addEventListener('input', updateNtSummary);
 function openNoteEditor() {
   const ed = document.getElementById('note-editor');
   ed.style.display = 'flex';
   ed.style.paddingBottom = '';
   const c = document.getElementById('nt-content');
+  // 새 노트는 설정을 펼쳐서 시작, 기존 노트는 접어서 시작. 본문을 누르면 접혀서 글쓰기 칸이 넓어짐
+  toggleNtMeta(!document.getElementById('nt-id').value);
+  c.onfocus = () => toggleNtMeta(false);
   c.onkeydown = e => {
     // Ctrl+B / Ctrl+U 단축키
     if((e.ctrlKey||e.metaKey)&&e.key==='b'){e.preventDefault();noteCmd('bold');return;}
