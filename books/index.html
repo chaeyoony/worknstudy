@@ -67,6 +67,12 @@ button{font-family:inherit;cursor:pointer}
 .chip{flex-shrink:0;border:1px solid var(--border);background:var(--card);color:var(--sub);padding:6px 13px;border-radius:20px;font-size:13px;font-weight:600}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;color:#4a3a28}
+.cloud{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.kw{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:24px;padding:7px 14px;font-weight:700}
+.kw.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.box .q{white-space:pre-wrap;word-break:break-word}
+.box textarea{width:100%;min-height:110px;border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit;font-size:16px;background:var(--bg);color:var(--text)}
 .empty{text-align:center;color:var(--sub);padding:44px 12px;font-size:14px;line-height:1.7}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
 input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--text);-webkit-appearance:none;appearance:none}
@@ -195,6 +201,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button class="tab" data-tab="log" onclick="setTab('log')"><span>✏️</span>독서기록</button>
   <button class="tab" data-tab="shelf" onclick="setTab('shelf')"><span>📖</span>서재</button>
   <button class="tab" data-tab="stat" onclick="setTab('stat')"><span>📊</span>통계</button>
+  <button class="tab" data-tab="ins" onclick="setTab('ins')"><span>🧭</span>관심사</button>
   <a class="back" href="../">← 일상으로</a>
 </aside>
 
@@ -213,6 +220,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button data-tab="log" onclick="setTab('log')"><span class="ic">✏️</span>독서기록</button>
   <button data-tab="shelf" onclick="setTab('shelf')"><span class="ic">📖</span>서재</button>
   <button data-tab="stat" onclick="setTab('stat')"><span class="ic">📊</span>통계</button>
+  <button data-tab="ins" onclick="setTab('ins')"><span class="ic">🧭</span>관심사</button>
 </nav>
 
 <button id="fab" onclick="fabAction()">📖 읽은 쪽 기록</button>
@@ -338,7 +346,8 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const v = $('view');
   if(!S.loaded){ v.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : htmlStat();
+  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : S.tab==='ins' ? htmlIns() : htmlStat();
+  $('fab').classList.toggle('hidden', S.tab==='ins');
   $('fab').textContent = S.tab==='cal' ? '📖 읽은 쪽 기록' : S.tab==='log' ? '✏️ 독서 기록' : '＋ 기록하기';
 }
 // 달력에서는 '읽은 쪽', 독서기록에서는 '필사·생각', 그 밖의 탭에서는 고르게 함
@@ -959,11 +968,119 @@ async function deleteNote(id){
 }
 
 // =====================================================
+// 관심사 (필사 키워드) — 분석은 claude.ai에 복사·붙여넣기
+// =====================================================
+const T_INS = 'reading_insights';
+const INS = { data:null, at:null, local:false, sel:null };
+const shortId = l => String(l.id).slice(0,8);
+const insNotes = () => sortLogs(S.logs.filter(isNote));
+
+async function loadIns(){
+  let row = null;
+  const { data, error } = await SB.from(T_INS).select('data,created_at').order('created_at',{ascending:false}).limit(1);
+  if(error) INS.local = true; else row = data?.[0];
+  if(!row){ try{ row = JSON.parse(localStorage.getItem('rd_insight')||'null'); }catch(e){} }
+  if(row){ INS.data = row.data; INS.at = row.created_at; }
+  if(S.tab==='ins' && S.loaded) render();
+}
+
+function insPrompt(){
+  const items = insNotes().map(l=>{
+    const b = getBook(l.book_id);
+    return [`[${shortId(l)}] 『${b?b.title:'?'}』 ${l.log_date.slice(0,7)}`,
+      (l.quote||'').trim() && `필사: ${l.quote.trim()}`, (l.thought||'').trim() && `내 생각: ${l.thought.trim()}`].filter(Boolean).join('\n');
+  }).join('\n\n');
+  return `아래는 내가 책을 읽으며 남긴 필사와 생각이야. 나만의 '관심사 위키'를 만들 수 있게 분석해 줘.
+
+규칙
+- 키워드는 6~12개. 책 제목이나 분야명보다, 내가 반복해서 붙잡는 질문·주제를 뽑아.
+- 각 키워드의 ids에는 관련 기록의 대괄호 안 코드를 그대로 적어.
+- related에는 서로 이어지는 다른 키워드 이름을 적어.
+- 기록에 없는 내용은 지어내지 마.
+- 설명 없이 아래 모양의 JSON 코드블록 하나만 답해.
+
+{"summary":"요즘 관심사 2~3문장","keywords":[{"name":"키워드","desc":"내 필사에서 이 주제가 어떻게 나타나는지 1~2문장","ids":["1a2b3c4d"],"related":["다른 키워드"]}]}
+
+--- 기록 ---
+${items}`;
+}
+
+async function copyPrompt(){
+  const text = insPrompt();
+  try{ await navigator.clipboard.writeText(text); toast('복사했어요. claude.ai에 붙여넣으세요'); }
+  catch(e){ const t=$('ins-copy'); t.value=text; t.classList.remove('hidden'); t.select(); toast('아래 글을 전체 선택해서 복사하세요'); }
+}
+
+function parseIns(raw){
+  const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  if(a<0 || b<a) throw new Error('형식');
+  const j = JSON.parse(raw.slice(a,b+1));
+  const list = v => Array.isArray(v) ? v.map(String) : [];
+  const keywords = (j.keywords||[]).filter(k=>k && k.name).map(k=>({ name:String(k.name), desc:String(k.desc||''), ids:list(k.ids), related:list(k.related) }));
+  if(!keywords.length) throw new Error('키워드 없음');
+  return { summary:String(j.summary||''), keywords, seen: insNotes().map(shortId) };
+}
+
+async function applyIns(){
+  let data;
+  try{ data = parseIns($('ins-paste').value); }
+  catch(e){ toast('결과를 읽지 못했어요. 답변 전체를 다시 복사해 주세요'); return; }
+  const at = new Date().toISOString();
+  const { error } = await SB.from(T_INS).insert({ data });
+  INS.local = !!error;
+  try{ localStorage.setItem('rd_insight', JSON.stringify({ data, created_at:at })); }catch(e){}
+  INS.data = data; INS.at = at; INS.sel = null; render(); toast('반영했어요');
+}
+
+function insPick(i){ INS.sel = INS.sel===i ? null : i; render(); }
+
+function htmlIns(){
+  const notes = insNotes(), d = INS.data;
+  const fresh = d ? notes.filter(l=>!(d.seen||[]).includes(shortId(l))).length : 0;
+  const tools = `
+    <div class="box">
+      <b>${d?'다시 분석하기':'분석하는 방법'}</b>
+      <p class="small" style="margin:6px 0 10px">① 분석용 복사 → ② claude.ai에 붙여넣고 보내기 → ③ 답변을 복사해 아래 칸에 붙여넣기</p>
+      <button class="btn" onclick="copyPrompt()">📋 분석용 복사 (${notes.length}개)</button>
+      <textarea id="ins-copy" class="hidden" style="margin-top:10px" readonly></textarea>
+      <textarea id="ins-paste" style="margin-top:10px" placeholder="claude.ai의 답변을 여기에 붙여넣으세요"></textarea>
+      <button class="btn ghost" style="margin-top:8px" onclick="applyIns()">결과 반영</button>
+    </div>`;
+  const head = `<div class="h"><h1>🧭 관심사</h1></div>`;
+  if(!notes.length) return head + '<div class="empty">필사를 남기면 여기서 관심사를 분석할 수 있어요.</div>';
+  if(!d) return head + tools;
+  const byId = new Map(notes.map(l=>[shortId(l), l]));
+  const found = k => sortLogs(k.ids.map(i=>byId.get(i)).filter(Boolean));
+  const max = Math.max(1, ...d.keywords.map(k=>found(k).length));
+  const cloud = d.keywords.map((k,i)=>`<button class="kw ${INS.sel===i?'on':''}" style="font-size:${13+Math.round(found(k).length/max*9)}px" onclick="insPick(${i})">${esc(k.name)} <small>${found(k).length}</small></button>`).join('');
+  let detail = '<p class="small" style="margin-bottom:14px">키워드를 누르면 관련 필사가 모여요.</p>';
+  const k = d.keywords[INS.sel];
+  if(k){
+    const ls = found(k), months = {};
+    ls.forEach(l=>{ const m=l.log_date.slice(0,7); months[m]=(months[m]||0)+1; });
+    const rel = k.related.map(n=>d.keywords.findIndex(x=>x.name===n)).filter(i=>i>=0)
+      .map(i=>`<button class="chip" onclick="insPick(${i})">${esc(d.keywords[i].name)}</button>`).join('');
+    detail = `<div class="box"><b>${esc(k.name)}</b><p style="margin:6px 0">${esc(k.desc)}</p>
+      <p class="small">${Object.keys(months).sort().map(m=>`${m.replace('-','.')} · ${months[m]}개`).join(' / ')}</p>
+      ${rel?`<div class="chips" style="margin:8px 0 0">${rel}</div>`:''}</div>
+      ${ls.map(l=>`<div class="box"><p class="small"><b>${esc(getBook(l.book_id)?.title||'')}</b></p>
+        ${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}`;
+  }
+  return head + `
+    ${d.summary?`<div class="box">${esc(d.summary)}</div>`:''}
+    <div class="cloud">${cloud}</div>
+    ${detail}
+    <p class="small" style="margin:8px 0">마지막 분석 ${INS.at?ymd(new Date(INS.at)):''}${fresh?` · 새 기록 ${fresh}개가 아직 반영 안 됐어요`:''}${INS.local?' · 지금은 이 기기에만 저장돼요':''}</p>
+    ${tools}`;
+}
+
+// =====================================================
 // 시작
 // =====================================================
-try{ const t = localStorage.getItem('rd_tab'); if(['cal','log','shelf','stat'].includes(t)) S.tab = t; }catch(e){}
+try{ const t = localStorage.getItem('rd_tab'); if(['cal','log','shelf','stat','ins'].includes(t)) S.tab = t; }catch(e){}
 render();
 load();
+loadIns();
 </script>
 </body>
 </html>
