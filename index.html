@@ -954,7 +954,7 @@ body.life-mode { --accent: #5f9a5d; --accent-light: #e6f4e4; }
   <div id="nt-meta" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--bg);flex-shrink:0;">
       <select id="nt-group" onchange="updateNtSubject()" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
       <select id="nt-sem" onchange="updateNtSubject(document.getElementById('nt-subject').value,this.value)" style="display:none;width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
-      <select id="nt-subject" style="display:none;width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
+      <select id="nt-subject" onchange="applySubjectGroup()" style="display:none;width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);"></select>
       <input type="date" id="nt-date" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
       <input type="time" id="nt-time" style="width:auto;min-width:0;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--bg);color:var(--text);">
       </div>
@@ -1136,6 +1136,20 @@ let activeNoteMonth = 'all';
 let activeNoteSubject = 'all';
 let activeNoteSem = 'all';
 const NOTE_SUBJECT_GROUPS = ['전공', '세미나'];
+// 커리큘럼 구분 → 노트 그룹 (전공필수·전공선택은 '전공', 나머지는 구분 이름 그대로)
+const groupForType = t => (t==='전공필수'||t==='전공선택') ? '전공' : (t||'');
+const isSubjectGroup = g => NOTE_SUBJECT_GROUPS.includes(g) || (DB.curriculum||[]).some(c=>groupForType(c.type)===g);
+// 과목을 고르면 그 과목의 구분에 맞춰 노트 그룹을 자동 지정
+function applySubjectGroup() {
+  const name = document.getElementById('nt-subject').value;
+  const c = (DB.curriculum||[]).find(x=>x.name===name);
+  const g = c && groupForType(c.type);
+  if(!g) return;
+  const sel = document.getElementById('nt-group');
+  if(![...sel.options].some(o=>o.value===g)) sel.add(new Option(g,g));
+  sel.value = g;
+  updateNtSummary();
+}
 const SEM_ORDER = ['1','2','S','W','SV','WV'];
 const KR_HOLIDAYS = {
   '2025-01-01':'신정','2025-01-28':'설 연휴','2025-01-29':'설날','2025-01-30':'설 연휴',
@@ -2185,7 +2199,7 @@ function renderNotes() {
   document.getElementById('group-pills').innerHTML=groups.map(g=>`<div class="gpill ${activeNoteGroup===g?'active':''}" onclick="setNoteGroup('${g}')">${g}</div>`).join('');
 
   // 과목 탭 (전공/세미나 그룹 + 학교 모드)
-  const showSubjectFilter = isSchool && NOTE_SUBJECT_GROUPS.includes(activeNoteGroup);
+  const showSubjectFilter = isSchool && isSubjectGroup(activeNoteGroup);
   const subjectPillsEl = document.getElementById('note-subject-pills');
   if(showSubjectFilter) {
     // 선택된 학년+학기의 커리큘럼 과목만
@@ -2221,7 +2235,7 @@ function renderNotes() {
   document.getElementById('note-list').innerHTML=notes.length?notes.map(n=>`
     <div class="note-card" id="nc-${n.id}" onclick="toggleNote('${n.id}')">
       <div class="flex justify-between items-center">
-        <div><div class="n-title">${n.title}</div><div class="n-meta">${fmtDate(n.date)}${n.time?' '+n.time:''} · ${n.group}${n.subject?' · '+n.subject+(((DB.curriculum||[]).find(c=>c.name===n.subject)||{}).type?' ('+((DB.curriculum||[]).find(c=>c.name===n.subject).type)+')':''):''}</div></div>
+        <div><div class="n-title">${n.title}</div><div class="n-meta">${fmtDate(n.date)}${n.time?' '+n.time:''} · ${n.group}${n.subject?' · '+n.subject+(![undefined,'',n.group].includes(((DB.curriculum||[]).find(c=>c.name===n.subject)||{}).type)?' ('+((DB.curriculum||[]).find(c=>c.name===n.subject).type)+')':''):''}</div></div>
         <div class="flex gap8">
           <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editNote('${n.id}')">수정</button>
           <button class="del-btn" onclick="event.stopPropagation();quickDelNote('${n.id}')">✕</button>
@@ -2861,7 +2875,7 @@ function closeNoteEditor() {
 }
 function updateNtSubject(savedSubject='', savedSem='') {
   const g = document.getElementById('nt-group').value;
-  const show = currentMode==='school' && NOTE_SUBJECT_GROUPS.includes(g);
+  const show = currentMode==='school' && isSubjectGroup(g);
   const semEl = document.getElementById('nt-sem');
   const subEl = document.getElementById('nt-subject');
   semEl.style.display = show ? '' : 'none';
@@ -2901,6 +2915,7 @@ function editNote(id){
   const currItem = (DB.curriculum||[]).find(c=>c.name===n.subject);
   const savedSem = currItem?`${currItem.year}_${currItem.sem}`:'';
   updateNtSubject(n.subject||'', savedSem);
+  applySubjectGroup();
   openNoteEditor();
 }
 function saveNote(){
@@ -2911,6 +2926,11 @@ function saveNote(){
   const obj={id:id||uid(),title:document.getElementById('nt-title').value.trim(),group,date:document.getElementById('nt-date').value,time:document.getElementById('nt-time').value,content:neHtml(),subject};
   if(!obj.title||!obj.date)return alert('제목과 날짜를 입력하세요.');
   if(id){const i=DB.notes.findIndex(x=>x.id===id);DB.notes[i]=obj;}else DB.notes.push(obj);
+  if(group && !DB.noteGroups.includes(group)){   // 자동 지정된 새 그룹은 목록에도 추가 ('기타' 앞에)
+    const k=DB.noteGroups.indexOf('기타');
+    DB.noteGroups.splice(k<0?DB.noteGroups.length:k,0,group);
+    persistGroups();
+  }
   persist('notes');closeNoteEditor();
 }
 function deleteNote(){if(!confirm('삭제할까요?'))return;const id=document.getElementById('nt-id').value;DB.notes=DB.notes.filter(x=>x.id!==id);persist('notes');closeNoteEditor();}
