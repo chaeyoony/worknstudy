@@ -2221,7 +2221,7 @@ function renderNotes() {
   document.getElementById('note-list').innerHTML=notes.length?notes.map(n=>`
     <div class="note-card" id="nc-${n.id}" onclick="toggleNote('${n.id}')">
       <div class="flex justify-between items-center">
-        <div><div class="n-title">${n.title}</div><div class="n-meta">${fmtDate(n.date)}${n.time?' '+n.time:''} · ${n.group}${n.subject?' · '+n.subject:''}</div></div>
+        <div><div class="n-title">${n.title}</div><div class="n-meta">${fmtDate(n.date)}${n.time?' '+n.time:''} · ${n.group}${n.subject?' · '+n.subject+(((DB.curriculum||[]).find(c=>c.name===n.subject)||{}).type?' ('+((DB.curriculum||[]).find(c=>c.name===n.subject).type)+')':''):''}</div></div>
         <div class="flex gap8">
           <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editNote('${n.id}')">수정</button>
           <button class="del-btn" onclick="event.stopPropagation();quickDelNote('${n.id}')">✕</button>
@@ -2874,7 +2874,8 @@ function updateNtSubject(savedSubject='', savedSem='') {
     // 과목 드롭다운 (선택된 학년+학기로 필터)
     const selSem = semEl.value;
     const subjects=[...new Set((DB.curriculum||[]).filter(c=>!selSem||`${c.year}_${c.sem}`===selSem).map(c=>c.name))].sort();
-    subEl.innerHTML=`<option value="">과목 선택</option>`+subjects.map(s=>`<option ${s===savedSubject?'selected':''}>${s}</option>`).join('');
+    const typeOf=nm=>((DB.curriculum||[]).find(c=>c.name===nm)||{}).type;
+    subEl.innerHTML=`<option value="">과목 선택</option>`+subjects.map(s=>`<option value="${s}" ${s===savedSubject?'selected':''}>${s}${typeOf(s)?' ('+typeOf(s)+')':''}</option>`).join('');
   }
 }
 function openNoteModal(){
