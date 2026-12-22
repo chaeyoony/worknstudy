@@ -1146,6 +1146,7 @@ function applySubjectGroup() {
   const g = c && groupForType(c.type);
   if(!g) return;
   const sel = document.getElementById('nt-group');
+  if(g==='전공' && sel.value==='세미나') return;   // 전공 과목의 세미나 노트는 그대로
   if(![...sel.options].some(o=>o.value===g)) sel.add(new Option(g,g));
   sel.value = g;
   updateNtSummary();
@@ -1186,6 +1187,21 @@ function showLoadWarn() {
   el.innerHTML = `⚠️ <b>${failed.map(k=>LOAD_LABEL[k]).join(', ')}</b> 데이터를 서버에서 불러오지 못했어요.<br>이 상태에서는 저장하지 않아요(기존 데이터를 지우지 않으려고). 새로고침해서 다시 불러와 주세요.`;
 }
 
+// '전공'에 들어가 있지만 과목 구분은 전공이 아닌 노트(예: 자율학습)를 구분 그룹으로 옮김
+function fixNoteGroups() {
+  if(DB._failed && (DB._failed.notes||DB._failed.curriculum||DB._failed.groups)) return;
+  let moved=false, added=false;
+  DB.notes.forEach(n=>{
+    if(n.group!=='전공'||!n.subject) return;
+    const g=groupForType(((DB.curriculum||[]).find(c=>c.name===n.subject)||{}).type);
+    if(!g||g==='전공') return;
+    n.group=g; moved=true;
+    if(!DB.noteGroups.includes(g)){ const k=DB.noteGroups.indexOf('기타'); DB.noteGroups.splice(k<0?DB.noteGroups.length:k,0,g); added=true; }
+  });
+  if(added) persistGroups();
+  if(moved) persist('notes');
+}
+
 // Supabase → DB (로드)
 async function reloadDB() {
   const mode = currentMode;
@@ -1220,6 +1236,7 @@ async function reloadDB() {
     DB.eventTags  = tgR.data?.length ? tgR.data.map(r=>({name:r.name,color:r.color})) : MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)}));
     SNAP[mode+'|groups']=JSON.stringify(DB.noteGroups);
     SNAP[mode+'|tags']=JSON.stringify(DB.eventTags);
+    if(mode==='school' && currentMode==='school') fixNoteGroups();
   } catch(e) {
     console.warn('DB 로드 실패:', e.message);
     DB._failed = Object.fromEntries(['events','todos','weekly','vacation','notes','curriculum','settings','groups','tags'].map(k=>[k, e.message||'error']));
