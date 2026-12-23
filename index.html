@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" id="pwa-title" content="채윤 회사 생활">
 <link rel="apple-touch-icon" id="pwa-icon">
-<meta name="theme-color" content="#efefec">
+<meta name="theme-color" content="#9c4037">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
@@ -403,9 +403,11 @@ textarea { resize: vertical; min-height: 100px; }
   .group-mgr-item { gap: 6px; }
 }
 </style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
-<link rel="stylesheet" href="theme.css?v=2">
-<script src="theme.js?v=2"></script>
+<link rel="stylesheet" href="theme.css?v=3">
+<script src="theme.js?v=3"></script>
 </head>
 <body>
 
@@ -1044,7 +1046,7 @@ const MODES = {
   work: {
     label: '회사',
     title: '채윤 회사 생활',
-    accent: '#74464c',
+    accent: '#9c4037',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정' },
@@ -1063,7 +1065,7 @@ const MODES = {
   school: {
     label: '공부',
     title: '채윤 공부 생활',
-    accent: '#74464c',
+    accent: '#9c4037',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정' },
@@ -1082,7 +1084,7 @@ const MODES = {
   life: {
     label: '일상',
     title: '채윤 일상',
-    accent: '#74464c',
+    accent: '#9c4037',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정', short:'월 일정' },
@@ -1102,7 +1104,7 @@ const MODES = {
   all: {
     label: '전체',
     title: '채윤 전체',
-    accent: '#74464c',
+    accent: '#9c4037',
     navItems: [
       { id:'allcal',   icon:'cal', label:'일정' },
       { id:'allweek',  icon:'list', label:'이번 주 할 일', short:'주 할 일' },
@@ -1459,7 +1461,7 @@ async function setMode(mode) {
 function applyModeUI() {
   const c=cfg();
   document.body.className = currentMode==='school'?'school-mode':currentMode==='life'?'life-mode':currentMode==='all'?'all-mode':'';
-  document.querySelector('meta[name=theme-color]').setAttribute('content', '#efefec');
+  document.querySelector('meta[name=theme-color]').setAttribute('content', '#9c4037');
   document.querySelectorAll('[data-di]:empty').forEach(e=>e.innerHTML=DI(e.dataset.di,17));
   // title
   document.title = c.title;
@@ -1493,7 +1495,7 @@ function generateAppIcon(bgColor) {
     ctx.lineTo(r,size); ctx.quadraticCurveTo(0,size,0,size-r);
     ctx.lineTo(0,r); ctx.quadraticCurveTo(0,0,r,0);
     ctx.closePath();
-    ctx.fillStyle = bgColor || '#74464c';
+    ctx.fillStyle = bgColor || '#9c4037';
     ctx.fill();
     // 앱 이름 옆과 같은 작은 체크
     ctx.fillStyle = '#fafaf8';
@@ -2949,7 +2951,7 @@ function quickDelNote(id){if(!confirm('삭제할까요?'))return;DB.notes=DB.not
 // ===== CURRICULUM =====
 const CURR_YEAR_LABEL = {1:'1학년',2:'2학년'};
 const CURR_SEM_LABEL  = {1:'1학기',2:'2학기',S:'여름계절',W:'겨울계절',SV:'여름방학',WV:'겨울방학'};   // 계절=계절학기(학점), 방학=학점 없는 방학 중 공부
-const CURR_TYPE_COLOR = {'전공필수':'#74464c','전공선택':'#75663f','자율학습':'#5f6b60','스터디':'#5f6468','강의·교육':'#6d6674','자격증':'#7a6a58','기타':'#6a6a66'};
+const CURR_TYPE_COLOR = {'전공필수':'#9c4037','전공선택':'#75663f','자율학습':'#5f6b60','스터디':'#5f6468','강의·교육':'#6d6674','자격증':'#7a6a58','기타':'#6a6a66'};
 const CURR_VAC_TYPES = ['자율학습','스터디','강의·교육','자격증','기타'];   // 방학 학기에서 쓰는 구분
 const isVacSem = v => v==='SV' || v==='WV';
 let currYear='all', currSem=1;
@@ -3668,7 +3670,7 @@ async function alImport() {
 }
 
 // ---------- 통합 일정 (회사 + 공부 + 일상) ----------
-const AC_MODES = { work:{label:'회사', bg:'#e3d3d4', fg:'#5b3137', c:'#74464c'}, school:{label:'공부', bg:'#dcdfd8', fg:'#3f4840', c:'#7d877c'}, life:{label:'일상', bg:'#e6dfcd', fg:'#594d2e', c:'#b3a27c'} };
+const AC_MODES = { work:{label:'회사', bg:'#ecd8d3', fg:'#6b2820', c:'#9c4037'}, school:{label:'공부', bg:'#dedfcf', fg:'#43452a', c:'#77794a'}, life:{label:'일상', bg:'#efe1c2', fg:'#5a4212', c:'#b98f3e'} };
 const AC = { y:0, m:0, events:[], hidden:new Set() };
 { const n=new Date(); AC.y=n.getFullYear(); AC.m=n.getMonth(); }
 

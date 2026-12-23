@@ -22,16 +22,16 @@
   window.DI_PATH = n => P[n];
 
   // 저장된 색(파스텔·하늘색)은 그대로 두고, 화면에만 매트한 색으로 바꿔 보여줌
-  const M = {'#dbeafe':'#8e6a6c','#ede9fe':'#8d8794','#d1fae5':'#8a9284','#fef9c3':'#b3a27c','#dcfce7':'#8a9284','#e0f2fe':'#a5958a','#fce7f3':'#b08d90','#fee2e2':'#74464c','#f3f4f6':'#b5b5af','#fef3c7':'#b3a27c',
-    '#88aa66':'#8a9284','#e07878':'#a5777a','#70b0d0':'#8b8b86','#d4a04a':'#b3a27c','#8888cc':'#8d8794','#d47890':'#b39a9b','#5ab0a0':'#6f7a72','#a07850':'#8f7c6c','#90a060':'#a3a88f','#b07090':'#74464c','#c5a0c0':'#a89fa6','#6090b0':'#777a7c'};
+  const M = {'#dbeafe':'#9c4037','#ede9fe':'#7a5a50','#d1fae5':'#77794a','#fef9c3':'#b98f3e','#dcfce7':'#77794a','#e0f2fe':'#c08a86','#fce7f3':'#c08a86','#fee2e2':'#9c4037','#f3f4f6':'#a59a96','#fef3c7':'#b98f3e',
+    '#88aa66':'#77794a','#e07878':'#9c4037','#70b0d0':'#8f8886','#d4a04a':'#b98f3e','#8888cc':'#7a5a50','#d47890':'#c08a86','#5ab0a0':'#5f6348','#a07850':'#7a5a50','#90a060':'#a0a06c','#b07090':'#5b3f3c','#c5a0c0':'#a59a96','#6090b0':'#6c5f5c'};
   // 표에 없는 아주 연한 색(직접 고른 파스텔)은 색감만 살짝 남긴 차분한 색으로
   window.mt = c => {
     const k = String(c||'').toLowerCase(); if (M[k]) return M[k];
     const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(k); if (!m) return c;
     const [r,g,b] = m.slice(1).map(x => parseInt(x,16)/255), hi = Math.max(r,g,b), lo = Math.min(r,g,b), d = hi-lo;
     if ((hi+lo)/2 < .82) return c;
-    if (d < .03) return '#b5b5af';
+    if (d < .03) return '#a59a96';
     const h = Math.round(60 * (hi===r ? ((g-b)/d+6)%6 : hi===g ? (b-r)/d+2 : (r-g)/d+4));
-    return h>170 && h<250 ? '#8f9392' : `hsl(${h} 14% 60%)`;
+    return h>170 && h<250 ? '#8f8886' : `hsl(${h} 24% 52%)`;
   };
 })();

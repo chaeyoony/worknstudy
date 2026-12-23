@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="독서생활">
-<meta name="theme-color" content="#efefec">
+<meta name="theme-color" content="#9c4037">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -202,9 +202,11 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 .chk label{margin:0;font-size:14px;color:var(--text)}
 </style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
-<link rel="stylesheet" href="../theme.css?v=2">
-<script src="../theme.js?v=2"></script>
+<link rel="stylesheet" href="../theme.css?v=3">
+<script src="../theme.js?v=3"></script>
 </head>
 <body class="books-app">
 
@@ -254,16 +256,16 @@ const STATUS = { reading:'읽는 중', done:'완독', wish:'읽고 싶음' };
 // =====================================================
 const CATS = [
   { n:'SF',          c:'#cbc8cf', lit:true,  kw:/science fiction|sci-fi|\bsf\b|과학\s?소설|공상\s?과학|디스토피아|사이버펑크|외계|우주\s?전쟁|스페이스/i },
-  { n:'소설',        c:'#cdb4b5', lit:true,  kw:/fiction|novel|소설|문학|장편|단편집|literary|라이트노벨|미스터리|추리|스릴러/i },
-  { n:'시·에세이',   c:'#d8cdbd', lit:true,  kw:/poetry|poems|시집|essay|에세이|산문|수필|일기|poet/i },
-  { n:'데이터분석',  c:'#c2c7bd', lit:false, kw:/data analy|data science|statistic|\bsql\b|python|파이썬|pandas|판다스|machine learning|머신러닝|딥러닝|데이터|통계|시각화|빅데이터|분석가|\bR\s?(언어|프로그래밍)|태블로|tableau|회귀|가설\s?검정/i },
-  { n:'IT·프로그래밍',c:'#c3c5c4', lit:false, kw:/computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|\bai\b|웹\s?개발|자바스크립트|javascript|네트워크|보안/i },
-  { n:'사회학',      c:'#d6c4c5', lit:false, kw:/sociolog|social science|사회학|사회|젠더|페미니|불평등|노동|차별|복지|정치|political|gender|inequal|계급|공동체|가족|도시|인류학/i },
-  { n:'경제·경영',   c:'#d3cab0', lit:false, kw:/business|econom|경제|경영|투자|재테크|마케팅|finance|금융|주식|부동산|창업|조직/i },
+  { n:'소설',        c:'#cf9a92', lit:true,  kw:/fiction|novel|소설|문학|장편|단편집|literary|라이트노벨|미스터리|추리|스릴러/i },
+  { n:'시·에세이',   c:'#dcc59a', lit:true,  kw:/poetry|poems|시집|essay|에세이|산문|수필|일기|poet/i },
+  { n:'데이터분석',  c:'#b9ba95', lit:false, kw:/data analy|data science|statistic|\bsql\b|python|파이썬|pandas|판다스|machine learning|머신러닝|딥러닝|데이터|통계|시각화|빅데이터|분석가|\bR\s?(언어|프로그래밍)|태블로|tableau|회귀|가설\s?검정/i },
+  { n:'IT·프로그래밍',c:'#b8aca7', lit:false, kw:/computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|\bai\b|웹\s?개발|자바스크립트|javascript|네트워크|보안/i },
+  { n:'사회학',      c:'#d3aaa5', lit:false, kw:/sociolog|social science|사회학|사회|젠더|페미니|불평등|노동|차별|복지|정치|political|gender|inequal|계급|공동체|가족|도시|인류학/i },
+  { n:'경제·경영',   c:'#d5b878', lit:false, kw:/business|econom|경제|경영|투자|재테크|마케팅|finance|금융|주식|부동산|창업|조직/i },
   { n:'심리',        c:'#c6bfc6', lit:false, kw:/psycholog|심리|정신|멘탈|우울|불안|마음|감정/i },
-  { n:'역사',        c:'#c9bdae', lit:false, kw:/history|역사|전쟁|조선|고대|근대|제국|혁명/i },
+  { n:'역사',        c:'#b89a86', lit:false, kw:/history|역사|전쟁|조선|고대|근대|제국|혁명/i },
   { n:'철학·인문',   c:'#cccfc0', lit:false, kw:/philosoph|철학|인문|religion|종교|윤리|humanit|사유|언어학|미학/i },
-  { n:'과학',        c:'#b5bcb5', lit:false, kw:/science|과학|물리|생물|수학|mathem|뇌|진화|biolog|physics|chemistry|천문|지구|환경|기후/i },
+  { n:'과학',        c:'#a5a786', lit:false, kw:/science|과학|물리|생물|수학|mathem|뇌|진화|biolog|physics|chemistry|천문|지구|환경|기후/i },
   { n:'자기계발',    c:'#ddd1cf', lit:false, kw:/self-help|self help|자기계발|습관|동기부여|성공|생산성|루틴|시간\s?관리/i },
   { n:'비문학',      c:'#cfcec8', lit:false, kw:/nonfiction|biograph|memoir|자서전|평전|르포|인터뷰|교양/i },
   { n:'기타',        c:'#dcdcd7', lit:false, kw:null },
