@@ -1188,13 +1188,22 @@ function initDrive(){
     callback: r=>{
       if(!r.access_token){ setSyncMsg('연결하지 못했어요'); return; }
       sessionStorage.setItem('rds_token', JSON.stringify({ v:r.access_token, exp:Date.now()+(+r.expires_in-60)*1000 }));
-      localStorage.setItem('rds_drive','1'); syncNow();
+      localStorage.setItem('rds_drive','1'); closeWelcome(); syncNow();
     },
     error_callback: ()=>setSyncMsg('로그인 창이 닫혔어요') }); };
   document.head.appendChild(sc);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) scheduleSync(); else paintSyncBar(); });
   paintSyncBar(); syncNow();
+  if(!linked() && !localStorage.getItem('rds_welcome')) openWelcome();
 }
+// 처음 들어온 사람에게 로그인 안내 (로그인 없이도 쓸 수 있음)
+function openWelcome(){
+  openModal(`<h3>📚 책줌읽짜</h3>
+    <p class="small" style="margin:-8px 0 16px">구글로 로그인하면 폰·패드·노트북에서 같은 기록이 보여요. 기록은 내 구글 드라이브에 저장돼요.</p>
+    <button class="btn" id="welcome-go" style="width:100%;justify-content:center;padding:14px;margin-bottom:10px" onclick="connectDrive()">구글로 로그인</button>
+    <button class="btn ghost" style="width:100%;justify-content:center;padding:14px" onclick="closeWelcome()">로그인 없이 쓰기 (이 기기에만 저장)</button>`);
+}
+function closeWelcome(){ localStorage.setItem('rds_welcome','1'); if($('welcome-go')) closeModal(); }
 // 로그인이 만료됐거나 실패하면 화면 위에 알려줌
 function paintSyncBar(){
   const bar = $('syncbar'); if(!bar) return;
