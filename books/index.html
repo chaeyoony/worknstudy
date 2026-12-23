@@ -79,6 +79,10 @@ button{font-family:inherit;cursor:pointer}
 .trend td:first-child{text-align:left}
 .ins-q{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}
 details.box summary{cursor:pointer}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:14px;max-width:320px}
+.seg button{flex:1;border:none;background:none;border-radius:9px;padding:8px;font-size:14px;font-weight:700;color:var(--sub)}
+.seg button.on{background:var(--accent);color:#fff}
+.manual summary{cursor:pointer;padding:6px 0;margin-bottom:8px}
 .empty{text-align:center;color:var(--sub);padding:44px 12px;font-size:14px;line-height:1.7}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
 input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--text);-webkit-appearance:none;appearance:none}
@@ -207,7 +211,6 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button class="tab" data-tab="log" onclick="setTab('log')"><span>✏️</span>독서기록</button>
   <button class="tab" data-tab="shelf" onclick="setTab('shelf')"><span>📖</span>서재</button>
   <button class="tab" data-tab="stat" onclick="setTab('stat')"><span>📊</span>통계</button>
-  <button class="tab" data-tab="ins" onclick="setTab('ins')"><span>🧭</span>관심사</button>
   <a class="back" href="../">← 일상으로</a>
 </aside>
 
@@ -226,7 +229,6 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button data-tab="log" onclick="setTab('log')"><span class="ic">✏️</span>독서기록</button>
   <button data-tab="shelf" onclick="setTab('shelf')"><span class="ic">📖</span>서재</button>
   <button data-tab="stat" onclick="setTab('stat')"><span class="ic">📊</span>통계</button>
-  <button data-tab="ins" onclick="setTab('ins')"><span class="ic">🧭</span>관심사</button>
 </nav>
 
 <button id="fab" onclick="fabAction()">📖 읽은 쪽 기록</button>
@@ -292,7 +294,7 @@ const $ = id => document.getElementById(id);
 const fmtMD = s => { const [,m,d] = s.split('-'); return `${+m}월 ${+d}일`; };
 const DOW = ['일','월','화','수','목','금','토'];
 
-const S = { books:[], logs:[], tab:'cal', fStatus:'all', fCat:'all', q:'',
+const S = { books:[], logs:[], tab:'cal', statView:'read', fStatus:'all', fCat:'all', q:'',
   calY:new Date().getFullYear(), calM:new Date().getMonth(), statY:new Date().getFullYear(), fLogBook:'all', q2:'', results:[], loaded:false };
 const getBook = id => S.books.find(b=>b.id===id);
 // 읽은 쪽 기록(달력용)과 독서 기록(필사·생각)은 따로. 예전에 한 번에 저장된 기록은 두 쪽에 모두 보임
@@ -352,8 +354,8 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const v = $('view');
   if(!S.loaded){ v.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : S.tab==='ins' ? htmlIns() : htmlStat();
-  $('fab').classList.toggle('hidden', S.tab==='ins');
+  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : htmlStat();
+  $('fab').classList.toggle('hidden', S.tab==='stat' && S.statView==='kw');
   $('fab').textContent = S.tab==='cal' ? '📖 읽은 쪽 기록' : S.tab==='log' ? '✏️ 독서 기록' : '＋ 기록하기';
 }
 // 달력에서는 '읽은 쪽', 독서기록에서는 '필사·생각', 그 밖의 탭에서는 고르게 함
@@ -531,7 +533,14 @@ function monthRows(y){
   }
   return out;
 }
+// 통계 화면: 읽기 | 키워드
+function setStatView(v){ S.statView = v; try{localStorage.setItem('rd_stat',v)}catch(e){} render(); window.scrollTo(0,0); }
 function htmlStat(){
+  return `<div class="h"><h1>📊 독서 통계</h1></div>
+    <div class="seg">${[['read','읽기'],['kw','키워드']].map(([k,n])=>`<button class="${S.statView===k?'on':''}" onclick="setStatView('${k}')">${n}</button>`).join('')}</div>
+    ${S.statView==='kw' ? htmlIns() : htmlStatRead()}`;
+}
+function htmlStatRead(){
   const years = yearsList();
   if(!years.includes(String(S.statY))) S.statY = years[0];
   const y = String(S.statY);
@@ -552,7 +561,6 @@ function htmlStat(){
   }).join('');
 
   return `
-    <div class="h"><h1>📊 독서 통계</h1></div>
     <div class="chips">${years.map(yy=>`<button class="chip ${yy===y?'on':''}" onclick="S.statY='${yy}';render()">${yy}년</button>`).join('')}</div>
     <div class="stgrid">
       <div class="sum"><b>${books.length}</b><span>읽은 책(권)</span></div>
@@ -987,7 +995,7 @@ async function loadIns(){
   if(error) INS.local = true; else row = data?.[0];
   if(!row){ try{ row = JSON.parse(localStorage.getItem('rd_insight')||'null'); }catch(e){} }
   if(row){ INS.data = row.data; INS.at = row.created_at; }
-  if(S.tab==='ins' && S.loaded) render();
+  if(S.tab==='stat' && S.statView==='kw' && S.loaded) render();
 }
 
 function insPrompt(){
@@ -1062,9 +1070,8 @@ function htmlIns(){
       <textarea id="ins-paste" style="margin-top:10px" placeholder="claude.ai의 답변을 여기에 붙여넣으세요"></textarea>
       <button class="btn ghost" style="margin-top:8px" onclick="applyIns()">결과 반영</button>
     </div>`;
-  const head = `<div class="h"><h1>🧭 관심사</h1></div>`;
-  if(!all.length) return head + '<div class="empty">필사를 남기면 여기서 관심사를 분석할 수 있어요.</div>';
-  if(!d) return head + tools;
+  if(!all.length) return '<div class="empty">필사를 남기면 여기서 관심사를 분석할 수 있어요.</div>';
+  if(!d) return tools;
   const byId = new Map(all.map(l=>[shortId(l), l]));
   const years = [...new Set(all.map(noteYear))].sort().reverse();
   if(INS.year && !years.includes(INS.year)) INS.year = null;
@@ -1098,20 +1105,22 @@ function htmlIns(){
         return `<details class="box" ${groups.size===1?'open':''}><summary><b>${esc(getBook(bid)?.title||'')}</b> <span class="small">${y}년 · ${list.length}개</span></summary>
         ${list.map(l=>`<div class="ins-q">${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}</details>`; }).join('')}`;
   }
-  return head + `
+  return `
     ${chips}
     ${d.summary && !INS.year?`<div class="box">${esc(d.summary)}</div>`:''}
     <div class="cloud">${cloud}</div>
     ${detail}
     ${trend}
     <p class="small" style="margin:8px 0">마지막 분석 ${INS.at?ymd(new Date(INS.at)):''}${fresh?` · 새 기록 ${fresh}개가 아직 반영 안 됐어요`:''}${INS.local?' · 지금은 이 기기에만 저장돼요':''}</p>
-    ${tools}`;
+    <details class="manual"><summary class="small">직접 다시 분석하기</summary>${tools}</details>`;
 }
 
 // =====================================================
 // 시작
 // =====================================================
-try{ const t = localStorage.getItem('rd_tab'); if(['cal','log','shelf','stat','ins'].includes(t)) S.tab = t; }catch(e){}
+try{ const t = localStorage.getItem('rd_tab'); if(['cal','log','shelf','stat'].includes(t)) S.tab = t;
+  if(localStorage.getItem('rd_stat')==='kw') S.statView = 'kw';
+  if(t==='ins'){ S.tab='stat'; S.statView='kw'; } }catch(e){}
 render();
 load();
 loadIns();
