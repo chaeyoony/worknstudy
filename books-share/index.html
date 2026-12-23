@@ -220,6 +220,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
 
 <main id="main">
   <div id="err" class="hidden"></div>
+  <div id="syncbar" class="box hidden" style="display:flex;justify-content:space-between;align-items:center;gap:8px"></div>
   <div id="view"></div>
 </main>
 
@@ -241,12 +242,13 @@ const DB_KEY = 'rds_db_v1';
 const TABLES = ['reading_books','reading_logs'];
 function readDb(){
   const raw = localStorage.getItem(DB_KEY);
-  if(!raw) return { reading_books:[], reading_logs:[] };
+  if(!raw) return { reading_books:[], reading_logs:[], deleted:{} };
   const db = JSON.parse(raw);   // 깨져 있으면 여기서 멈춰서 빈 값으로 덮어쓰지 않음
   TABLES.forEach(t=>{ db[t] ||= []; });
+  db.deleted ||= {};   // 지운 기록의 id → 지운 시각 (다른 기기에서 되살아나지 않게)
   return db;
 }
-function writeDb(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function writeDb(db){ localStorage.setItem(DB_KEY, JSON.stringify(db)); scheduleSync(); }
 const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
 
 // 화면 코드를 그대로 쓰려고, 원래 쓰던 DB 호출 모양(from().insert()…)을 흉내 냄
@@ -260,10 +262,14 @@ const SB = { from(table){
       if(q.op==='insert'){
         const base = table==='reading_books' ? {} : { pages:0, page_from:null, page_to:null, quote:'', thought:'', tags:'', date_unknown:false };
         const row = { ...base, ...q.row, id:newId(), created_at:new Date().toISOString() };
+        row.updated_at = row.created_at;
         rows.push(row); writeDb(db); data = q.one ? row : [row];
       }
-      if(q.op==='update'){ const r = rows.find(x=>x.id===q.id); if(!r) throw new Error('기록을 찾을 수 없어요'); Object.assign(r, q.row); writeDb(db); }
+      if(q.op==='update'){ const r = rows.find(x=>x.id===q.id); if(!r) throw new Error('기록을 찾을 수 없어요'); Object.assign(r, q.row, { updated_at:new Date().toISOString() }); writeDb(db); }
       if(q.op==='delete'){
+        const at = new Date().toISOString();
+        db.deleted[q.id] = at;
+        if(table==='reading_books') db.reading_logs.filter(l=>l.book_id===q.id).forEach(l=>db.deleted[l.id]=at);
         db[table] = rows.filter(x=>x.id!==q.id);
         if(table==='reading_books') db.reading_logs = db.reading_logs.filter(l=>l.book_id!==q.id);
         writeDb(db);
@@ -1102,11 +1108,114 @@ function htmlIns(){
 }
 
 // =====================================================
+// 구글 드라이브 동기화: 사용자 본인 드라이브의 앱 전용 숨김 폴더에 파일 하나로 저장
+// =====================================================
+const GOOGLE_CLIENT_ID = '';   // Google Cloud에서 받은 '웹 애플리케이션' 클라이언트 ID. 비어 있으면 동기화 기능이 숨겨짐
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const DRIVE_FILE = 'reading.json';
+const SYNC = { client:null, busy:false, again:false, timer:null, msg:'' };
+const getToken = () => { try{ const t = JSON.parse(sessionStorage.getItem('rds_token')||'null'); return t && t.exp>Date.now() ? t.v : null; }catch(e){ return null; } };
+const linked = () => localStorage.getItem('rds_drive')==='1';
+
+// 두 저장본 합치기: 같은 id는 최근에 고친 쪽, 지운 것은 지운 시각이 더 늦으면 제외
+function mergeDb(...dbs){
+  const deleted = {};
+  dbs.forEach(d=>Object.entries(d.deleted||{}).forEach(([k,v])=>{ if(!deleted[k] || v>deleted[k]) deleted[k]=v; }));
+  const out = { deleted };
+  const stamp = r => r.updated_at || r.created_at || '';
+  TABLES.forEach(t=>{
+    const m = new Map();
+    dbs.forEach(d=>(d[t]||[]).forEach(r=>{ const o=m.get(r.id); if(!o || stamp(r)>stamp(o)) m.set(r.id,r); }));
+    out[t] = [...m.values()].filter(r=>!(deleted[r.id] && deleted[r.id]>=stamp(r))).sort((a,b)=>a.id.localeCompare(b.id));
+  });
+  const books = new Set(out.reading_books.map(b=>b.id));
+  out.reading_logs = out.reading_logs.filter(l=>books.has(l.book_id));
+  return out;
+}
+
+async function drive(path, opts={}){
+  const r = await fetch('https://www.googleapis.com/'+path, { ...opts, headers:{ ...opts.headers, Authorization:'Bearer '+getToken() } });
+  if(r.status===401){ sessionStorage.removeItem('rds_token'); throw new Error('다시 연결해 주세요'); }
+  if(!r.ok) throw new Error('드라이브 오류 '+r.status);
+  return r.json();
+}
+function setSyncMsg(m){ SYNC.msg = m; const e=$('sync-msg'); if(e) e.textContent=m; paintSyncBar(); }
+function scheduleSync(){ if(!GOOGLE_CLIENT_ID || !linked()) return; clearTimeout(SYNC.timer); SYNC.timer = setTimeout(syncNow, 1500); }
+
+async function syncNow(){
+  if(!getToken()){ paintSyncBar(); return; }
+  if(SYNC.busy){ SYNC.again = true; return; }
+  SYNC.busy = true; setSyncMsg('동기화 중…');
+  try{
+    // 다른 구글 계정으로 바꿔 로그인하면 기록이 섞이므로 먼저 물어봄
+    const me = (await drive('drive/v3/about?fields=user(permissionId,emailAddress)')).user;
+    const owner = localStorage.getItem('rds_owner');
+    if(owner && owner!==me.permissionId && !confirm(`전에 연결한 계정과 달라요. 이 기기의 기록을 ${me.emailAddress} 드라이브와 합칠까요?`)){
+      sessionStorage.removeItem('rds_token'); throw new Error('연결을 취소했어요'); }
+    localStorage.setItem('rds_owner', me.permissionId);
+
+    const q = encodeURIComponent(`name='${DRIVE_FILE}'`);
+    const files = (await drive(`drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)&orderBy=createdTime`)).files;
+    const remotes = [];
+    for(const f of files) remotes.push(cleanBackup(await drive(`drive/v3/files/${f.id}?alt=media`)));
+    // 받는 동안 새로 적은 내용이 있을 수 있어서, 기기 기록은 지금 읽음
+    const before = readDb(), merged = mergeDb(before, ...remotes), body = JSON.stringify(merged);
+    localStorage.setItem(DB_KEY, body);
+    if(!files.length){
+      const meta = JSON.stringify({ name:DRIVE_FILE, parents:['appDataFolder'] }), b='rds'+newId();
+      await drive('upload/drive/v3/files?uploadType=multipart', { method:'POST', headers:{ 'Content-Type':'multipart/related; boundary='+b },
+        body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` });
+    }else if(JSON.stringify(mergeDb(remotes[0]))!==body){
+      await drive(`upload/drive/v3/files/${files[0].id}?uploadType=media`, { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body });
+    }
+    if(JSON.stringify(mergeDb(before))!==body) await load();
+    setSyncMsg('동기화 완료 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){ console.warn(e); setSyncMsg('동기화 실패: '+e.message); }
+  SYNC.busy = false; paintSyncBar();
+  if(SYNC.again){ SYNC.again = false; scheduleSync(); }
+}
+
+function connectDrive(){
+  if(!SYNC.client){ toast('구글 로그인을 불러오는 중이에요. 잠시 후 다시 눌러주세요'); return; }
+  SYNC.client.requestAccessToken();
+}
+function initDrive(){
+  if(!GOOGLE_CLIENT_ID) return;
+  const sc = document.createElement('script');
+  sc.src = 'https://accounts.google.com/gsi/client';
+  sc.onload = ()=>{ SYNC.client = google.accounts.oauth2.initTokenClient({ client_id:GOOGLE_CLIENT_ID, scope:DRIVE_SCOPE,
+    callback: r=>{
+      if(!r.access_token){ setSyncMsg('연결하지 못했어요'); return; }
+      sessionStorage.setItem('rds_token', JSON.stringify({ v:r.access_token, exp:Date.now()+(+r.expires_in-60)*1000 }));
+      localStorage.setItem('rds_drive','1'); syncNow();
+    },
+    error_callback: ()=>setSyncMsg('로그인 창이 닫혔어요') }); };
+  document.head.appendChild(sc);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) scheduleSync(); else paintSyncBar(); });
+  paintSyncBar(); syncNow();
+}
+// 로그인이 만료됐거나 실패하면 화면 위에 알려줌
+function paintSyncBar(){
+  const bar = $('syncbar'); if(!bar) return;
+  const need = GOOGLE_CLIENT_ID && linked() && !SYNC.busy && (!getToken() || SYNC.msg.startsWith('동기화 실패'));
+  bar.classList.toggle('hidden', !need);
+  if(need) bar.innerHTML = `<span class="small">${esc(SYNC.msg.startsWith('동기화 실패')?SYNC.msg:'드라이브와 동기화하려면 다시 연결해 주세요')}</span><button class="btn sm" onclick="connectDrive()">연결</button>`;
+}
+function driveHtml(){
+  if(!GOOGLE_CLIENT_ID) return '';
+  return `<div class="box"><b>☁️ 구글 드라이브 동기화</b>
+    <p class="small" style="margin:6px 0 10px">폰·패드·노트북에서 같은 구글 계정으로 연결하면 같은 기록이 보여요. 앱 전용 폴더만 사용해요.</p>
+    <button class="btn" onclick="connectDrive()">${linked()?'지금 동기화':'구글로 연결'}</button>
+    <p class="small" id="sync-msg" style="margin-top:8px">${esc(SYNC.msg)}</p></div>`;
+}
+
+// =====================================================
 // 백업 / 가져오기
 // =====================================================
 function openBackup(){
   openModal(`<h3>💾 백업·가져오기 ${xbtn}</h3>
-    <p class="small" style="margin:-6px 0 14px">기록은 <b>이 기기에만</b> 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업 파일을 저장해 주세요.<br>다른 기기로 옮길 때는 백업 파일을 그 기기에서 가져오면 돼요.<br>아이폰·아이패드는 <b>공유 → 홈 화면에 추가</b> 후, 홈 화면 아이콘으로 열어서 쓰는 걸 추천해요.</p>
+    ${driveHtml()}
+    <p class="small" style="margin:-6px 0 14px">${GOOGLE_CLIENT_ID?'':'기록은 <b>이 기기에만</b> 저장돼요. '}브라우저 데이터를 지우면 기기의 기록은 사라지니 가끔 백업 파일을 저장해 주세요.<br>아이폰·아이패드는 <b>공유 → 홈 화면에 추가</b> 후, 홈 화면 아이콘으로 열어서 쓰는 걸 추천해요.</p>
     <button class="btn" style="width:100%;justify-content:center;margin-bottom:10px;padding:14px" onclick="exportData()">⬇️ 백업 파일 저장</button>
     <button class="btn ghost" style="width:100%;justify-content:center;padding:14px" onclick="$('imp').click()">⬆️ 백업 파일 가져오기</button>
     <input type="file" id="imp" accept=".json,application/json" class="hidden" onchange="importData(this.files[0])">`);
@@ -1129,20 +1238,27 @@ function cleanBackup(j){
   const stamp = v => /^[\d\-T:.+Z ]+$/.test(v) ? v : new Date().toISOString();
   const books = j.reading_books.map(b=>({ id:id(b.id), title:str(b.title), author:str(b.author), cover_url:str(b.cover_url),
     category: CATS.some(c=>c.n===b.category) ? b.category : '기타', status: Object.hasOwn(STATUS,b.status) ? b.status : 'reading',
-    total_pages:num(b.total_pages), started_at:date(b.started_at), finished_at:date(b.finished_at), created_at:stamp(b.created_at) }));
+    total_pages:num(b.total_pages), started_at:date(b.started_at), finished_at:date(b.finished_at), created_at:stamp(b.created_at), updated_at:stamp(b.updated_at||b.created_at) }));
   const have = new Set(books.map(b=>b.id));
   const logs = j.reading_logs.filter(l=>have.has(l.book_id)).map(l=>({ id:id(l.id), book_id:l.book_id, log_date:date(l.log_date)||todayStr(),
     page_from:num(l.page_from), page_to:num(l.page_to), pages:num(l.pages)||0, quote:str(l.quote), thought:str(l.thought), tags:str(l.tags),
-    date_unknown:l.date_unknown===true, created_at:stamp(l.created_at) }));
-  return { reading_books:books, reading_logs:logs };
+    date_unknown:l.date_unknown===true, created_at:stamp(l.created_at), updated_at:stamp(l.updated_at||l.created_at) }));
+  const deleted = {};
+  Object.entries(j.deleted||{}).forEach(([k,v])=>{ deleted[id(k)] = stamp(v); });
+  return { reading_books:books, reading_logs:logs, deleted };
 }
 async function importData(file){
   if(!file) return;
   let db;
   try{ db = cleanBackup(JSON.parse(await file.text())); }
   catch(e){ toast('이 앱의 백업 파일이 아니에요'); return; }
-  if(!confirm(`지금 이 기기의 기록을 지우고 백업(책 ${db.reading_books.length}권, 기록 ${db.reading_logs.length}개)으로 바꿀까요?`)) return;
-  try{ writeDb(db); }catch(e){ toast('저장 공간이 부족해요'); return; }
+  if(!confirm(`백업(책 ${db.reading_books.length}권, 기록 ${db.reading_logs.length}개)을 지금 기록에 합칠까요?`)) return;
+  try{
+    const cur = readDb(), now = new Date().toISOString();
+    // 지웠던 기록이 백업에 있으면 되살림
+    TABLES.forEach(t=>db[t].forEach(r=>{ if(cur.deleted[r.id]) r.updated_at = now; }));
+    writeDb(mergeDb(cur, db));
+  }catch(e){ toast('가져오지 못했어요'); return; }
   S.fStatus='all'; S.fCat='all'; S.fLogBook='all'; INS.sel=null;
   closeModal(); await load(); toast('가져왔어요');
 }
@@ -1156,6 +1272,7 @@ try{ const t = localStorage.getItem('rds_tab'); if(['cal','log','shelf','stat'].
 render();
 load();
 navigator.storage?.persist?.();
+initDrive();
 </script>
 </body>
 </html>
