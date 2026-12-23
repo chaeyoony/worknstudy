@@ -4,7 +4,7 @@
    ===================================================== */
 body {
   --ink: #2a1f1d; --paper: #f5f2f1; --bg: #f5f2f1; --card: var(--paper); --text: var(--ink); --sub: #6c5f5c; --faint: #92847f;
-  --accent: #9c4037; --accent-light: #ecd8d3; --on-accent: #f8f3f1; --accent-text: var(--accent); --accent2: var(--accent);
+  --accent: #6a483c; --accent-light: #e6d8cf; --on-accent: #f8f3f1; --accent-text: var(--accent); --accent2: var(--accent);
   --border: rgba(42,31,29,.16); --line: rgba(42,31,29,.5); --soft: rgba(42,31,29,.06);
   --danger: #9c4037; --high: #9c4037; --mid: #b98f3e; --low: #a59a96; --ok: #6a6c43; --radius: 0px;
   --check: conic-gradient(rgba(248,243,241,.22) 25%, transparent 0 50%, rgba(248,243,241,.22) 0 75%, rgba(248,243,241,.42) 0);

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" id="pwa-title" content="채윤 회사 생활">
 <link rel="apple-touch-icon" id="pwa-icon">
-<meta name="theme-color" content="#9c4037">
+<meta name="theme-color" content="#6a483c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
@@ -406,8 +406,8 @@ textarea { resize: vertical; min-height: 100px; }
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
-<link rel="stylesheet" href="theme.css?v=3">
-<script src="theme.js?v=3"></script>
+<link rel="stylesheet" href="theme.css?v=4">
+<script src="theme.js?v=4"></script>
 </head>
 <body>
 
@@ -1046,7 +1046,7 @@ const MODES = {
   work: {
     label: '회사',
     title: '채윤 회사 생활',
-    accent: '#9c4037',
+    accent: '#6a483c',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정' },
@@ -1065,7 +1065,7 @@ const MODES = {
   school: {
     label: '공부',
     title: '채윤 공부 생활',
-    accent: '#9c4037',
+    accent: '#6a483c',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정' },
@@ -1084,7 +1084,7 @@ const MODES = {
   life: {
     label: '일상',
     title: '채윤 일상',
-    accent: '#9c4037',
+    accent: '#6a483c',
     navItems: [
       { id:'dashboard', icon:'home', label:'대시보드' },
       { id:'calendar',  icon:'cal', label:'이번 달 일정', short:'월 일정' },
@@ -1104,7 +1104,7 @@ const MODES = {
   all: {
     label: '전체',
     title: '채윤 전체',
-    accent: '#9c4037',
+    accent: '#6a483c',
     navItems: [
       { id:'allcal',   icon:'cal', label:'일정' },
       { id:'allweek',  icon:'list', label:'이번 주 할 일', short:'주 할 일' },
@@ -1461,7 +1461,7 @@ async function setMode(mode) {
 function applyModeUI() {
   const c=cfg();
   document.body.className = currentMode==='school'?'school-mode':currentMode==='life'?'life-mode':currentMode==='all'?'all-mode':'';
-  document.querySelector('meta[name=theme-color]').setAttribute('content', '#9c4037');
+  document.querySelector('meta[name=theme-color]').setAttribute('content', '#6a483c');
   document.querySelectorAll('[data-di]:empty').forEach(e=>e.innerHTML=DI(e.dataset.di,17));
   // title
   document.title = c.title;
@@ -1495,7 +1495,7 @@ function generateAppIcon(bgColor) {
     ctx.lineTo(r,size); ctx.quadraticCurveTo(0,size,0,size-r);
     ctx.lineTo(0,r); ctx.quadraticCurveTo(0,0,r,0);
     ctx.closePath();
-    ctx.fillStyle = bgColor || '#9c4037';
+    ctx.fillStyle = bgColor || '#6a483c';
     ctx.fill();
     // 앱 이름 옆과 같은 작은 체크
     ctx.fillStyle = '#fafaf8';
@@ -3670,7 +3670,7 @@ async function alImport() {
 }
 
 // ---------- 통합 일정 (회사 + 공부 + 일상) ----------
-const AC_MODES = { work:{label:'회사', bg:'#ecd8d3', fg:'#6b2820', c:'#9c4037'}, school:{label:'공부', bg:'#dedfcf', fg:'#43452a', c:'#77794a'}, life:{label:'일상', bg:'#efe1c2', fg:'#5a4212', c:'#b98f3e'} };
+const AC_MODES = { work:{label:'회사', bg:'#e6d8cf', fg:'#4d3229', c:'#6a483c'}, school:{label:'공부', bg:'#dedfcf', fg:'#43452a', c:'#77794a'}, life:{label:'일상', bg:'#efe1c2', fg:'#5a4212', c:'#b98f3e'} };
 const AC = { y:0, m:0, events:[], hidden:new Set() };
 { const n=new Date(); AC.y=n.getFullYear(); AC.m=n.getMonth(); }
 
