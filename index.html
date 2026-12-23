@@ -3827,5 +3827,37 @@ async function lifeToggleBucket(id, checked) {
   if(error) { it.checked=prev; renderLifeDashboard(); alert('저장 실패'); }
 }
 </script>
+<script>
+// ===== 로그인 (본인 계정만) =====
+(function(){
+  if(typeof SB==='undefined' || !SB.auth) return;
+  function show(){
+    const o=document.createElement('div'); o.id='login-box';
+    o.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(40,40,40,.92);display:flex;align-items:center;justify-content:center;padding:20px';
+    const inp='width:100%;box-sizing:border-box;margin-top:8px;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px';
+    o.innerHTML=`<form style="background:#fff;color:#222;border-radius:16px;padding:22px;width:100%;max-width:340px">
+      <b style="font-size:18px">🔒 로그인</b>
+      <input type="email" name="email" placeholder="이메일" autocomplete="username" required style="${inp}">
+      <input type="password" name="pw" placeholder="비밀번호" autocomplete="current-password" required style="${inp}">
+      <p id="login-msg" style="color:#c0392b;font-size:13px;margin:8px 0 0;min-height:18px"></p>
+      <button type="submit" style="width:100%;margin-top:4px;padding:11px;border:0;border-radius:10px;background:#333;color:#fff;font-size:15px;font-weight:700">로그인</button>
+    </form>`;
+    document.body.appendChild(o);
+    o.querySelector('form').onsubmit=async ev=>{
+      ev.preventDefault();
+      const f=ev.target, msg=o.querySelector('#login-msg'); msg.textContent='확인 중…';
+      const { error } = await SB.auth.signInWithPassword({ email:f.email.value.trim(), password:f.pw.value });
+      if(error){ msg.textContent='로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; return; }
+      // 권한 SQL이 아직이거나 다른 계정이면, 빈 화면에 저장되는 일을 막기 위해 다시 로그아웃
+      const own = await SB.rpc('is_owner');
+      if(own.error || own.data!==true){ await SB.auth.signOut(); msg.textContent='로그인은 됐지만 이 계정의 권한 설정이 아직이에요 (SQL 실행 필요).'; return; }
+      location.reload();
+    };
+  }
+  const need=()=>{ if(!document.getElementById('login-box')) show(); };
+  SB.auth.getSession().then(({data})=>{ if(!data.session) need(); });
+  SB.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') setTimeout(need,0); });
+})();
+</script>
 </body>
 </html>
