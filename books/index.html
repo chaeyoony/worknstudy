@@ -73,6 +73,12 @@ button{font-family:inherit;cursor:pointer}
 .box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
 .box .q{white-space:pre-wrap;word-break:break-word}
 .box textarea{width:100%;min-height:110px;border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit;font-size:16px;background:var(--bg);color:var(--text)}
+.trend{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.trend th{font-size:12px;color:var(--sub);padding:4px 6px}
+.trend td{padding:7px 6px;border-top:1px solid var(--border);text-align:center}
+.trend td:first-child{text-align:left}
+.ins-q{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}
+details.box summary{cursor:pointer}
 .empty{text-align:center;color:var(--sub);padding:44px 12px;font-size:14px;line-height:1.7}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
 input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--text);-webkit-appearance:none;appearance:none}
@@ -971,7 +977,7 @@ async function deleteNote(id){
 // 관심사 (필사 키워드) — 분석은 claude.ai에 복사·붙여넣기
 // =====================================================
 const T_INS = 'reading_insights';
-const INS = { data:null, at:null, local:false, sel:null };
+const INS = { data:null, at:null, local:false, sel:null, year:null };
 const shortId = l => String(l.id).slice(0,8);
 const insNotes = () => sortLogs(S.logs.filter(isNote));
 
@@ -1033,43 +1039,71 @@ async function applyIns(){
 }
 
 function insPick(i){ INS.sel = INS.sel===i ? null : i; render(); }
+function insSetYear(y){ INS.year = y; INS.sel = null; render(); }
+// 필사의 '읽은 연도': 책에 적힌 읽은 기간(시작~완독) 안으로 맞춤. 책 날짜가 없으면 기록을 저장한 해
+function noteYear(l){
+  const b = getBook(l.book_id);
+  let y = +l.log_date.slice(0,4);
+  const s = +(b?.started_at||'').slice(0,4), f = +(b?.finished_at||'').slice(0,4);
+  if(s && y<s) y = s;
+  if(f && y>f) y = f;
+  return String(y);
+}
 
 function htmlIns(){
-  const notes = insNotes(), d = INS.data;
-  const fresh = d ? notes.filter(l=>!(d.seen||[]).includes(shortId(l))).length : 0;
+  const all = insNotes(), d = INS.data;
+  const fresh = d ? all.filter(l=>!(d.seen||[]).includes(shortId(l))).length : 0;
   const tools = `
     <div class="box">
       <b>${d?'다시 분석하기':'분석하는 방법'}</b>
       <p class="small" style="margin:6px 0 10px">① 분석용 복사 → ② claude.ai에 붙여넣고 보내기 → ③ 답변을 복사해 아래 칸에 붙여넣기</p>
-      <button class="btn" onclick="copyPrompt()">📋 분석용 복사 (${notes.length}개)</button>
+      <button class="btn" onclick="copyPrompt()">📋 분석용 복사 (${all.length}개)</button>
       <textarea id="ins-copy" class="hidden" style="margin-top:10px" readonly></textarea>
       <textarea id="ins-paste" style="margin-top:10px" placeholder="claude.ai의 답변을 여기에 붙여넣으세요"></textarea>
       <button class="btn ghost" style="margin-top:8px" onclick="applyIns()">결과 반영</button>
     </div>`;
   const head = `<div class="h"><h1>🧭 관심사</h1></div>`;
-  if(!notes.length) return head + '<div class="empty">필사를 남기면 여기서 관심사를 분석할 수 있어요.</div>';
+  if(!all.length) return head + '<div class="empty">필사를 남기면 여기서 관심사를 분석할 수 있어요.</div>';
   if(!d) return head + tools;
-  const byId = new Map(notes.map(l=>[shortId(l), l]));
-  const found = k => sortLogs(k.ids.map(i=>byId.get(i)).filter(Boolean));
-  const max = Math.max(1, ...d.keywords.map(k=>found(k).length));
-  const cloud = d.keywords.map((k,i)=>`<button class="kw ${INS.sel===i?'on':''}" style="font-size:${13+Math.round(found(k).length/max*9)}px" onclick="insPick(${i})">${esc(k.name)} <small>${found(k).length}</small></button>`).join('');
-  let detail = '<p class="small" style="margin-bottom:14px">키워드를 누르면 관련 필사가 모여요.</p>';
+  const byId = new Map(all.map(l=>[shortId(l), l]));
+  const years = [...new Set(all.map(noteYear))].sort().reverse();
+  if(INS.year && !years.includes(INS.year)) INS.year = null;
+  const every = k => sortLogs(k.ids.map(i=>byId.get(i)).filter(Boolean));
+  const found = k => every(k).filter(l=>!INS.year || noteYear(l)===INS.year);
+  const chips = `<div class="chips">${[null,...years].map(y=>`<button class="chip ${INS.year===y?'on':''}" onclick="insSetYear(${y?`'${y}'`:'null'})">${y?y+'년':'전체'}</button>`).join('')}</div>`;
+  const shown = d.keywords.map((k,i)=>({k,i,n:found(k).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+  const max = Math.max(1, ...shown.map(x=>x.n));
+  const cloud = shown.map(({k,i,n})=>`<button class="kw ${INS.sel===i?'on':''}" style="font-size:${13+Math.round(n/max*9)}px" onclick="insPick(${i})">${esc(k.name)} <small>${n}</small></button>`).join('');
+
+  // 연도별 흐름표 (2개 연도 이상일 때)
+  const ys = [...years].reverse();
+  const trend = ys.length>1 && !INS.year ? `<div class="box" style="overflow-x:auto"><b>연도별 흐름</b>
+    <table class="trend"><tr><th></th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr>
+    ${d.keywords.map((k,i)=>{ const ls=every(k); return `<tr onclick="insPick(${i})"><td>${esc(k.name)}</td>${ys.map(y=>{ const n=ls.filter(l=>noteYear(l)===y).length;
+      return `<td style="background:rgba(139,94,52,${n?Math.min(.1+n*.07,.55):0})">${n||'·'}</td>`; }).join('')}</tr>`; }).join('')}
+    </table></div>` : '';
+
+  let detail = '<p class="small" style="margin-bottom:14px">키워드를 누르면 관련 필사가 책별로 모여요.</p>';
   const k = d.keywords[INS.sel];
   if(k){
-    const ls = found(k), months = {};
-    ls.forEach(l=>{ const m=l.log_date.slice(0,7); months[m]=(months[m]||0)+1; });
+    const ls = found(k);
     const rel = k.related.map(n=>d.keywords.findIndex(x=>x.name===n)).filter(i=>i>=0)
       .map(i=>`<button class="chip" onclick="insPick(${i})">${esc(d.keywords[i].name)}</button>`).join('');
+    const groups = new Map();   // '연도 · 책' 별로 묶어서 접어 둠
+    [...ls].sort((a,b)=>noteYear(b).localeCompare(noteYear(a))).forEach(l=>{
+      const key = noteYear(l)+'|'+l.book_id; (groups.get(key) || groups.set(key,[]).get(key)).push(l); });
     detail = `<div class="box"><b>${esc(k.name)}</b><p style="margin:6px 0">${esc(k.desc)}</p>
-      <p class="small">${Object.keys(months).sort().map(m=>`${m.replace('-','.')} · ${months[m]}개`).join(' / ')}</p>
       ${rel?`<div class="chips" style="margin:8px 0 0">${rel}</div>`:''}</div>
-      ${ls.map(l=>`<div class="box"><p class="small"><b>${esc(getBook(l.book_id)?.title||'')}</b></p>
-        ${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}`;
+      ${[...groups].map(([key,list])=>{ const [y,bid]=key.split('|');
+        return `<details class="box" ${groups.size===1?'open':''}><summary><b>${esc(getBook(bid)?.title||'')}</b> <span class="small">${y}년 · ${list.length}개</span></summary>
+        ${list.map(l=>`<div class="ins-q">${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}</details>`; }).join('')}`;
   }
   return head + `
-    ${d.summary?`<div class="box">${esc(d.summary)}</div>`:''}
+    ${chips}
+    ${d.summary && !INS.year?`<div class="box">${esc(d.summary)}</div>`:''}
     <div class="cloud">${cloud}</div>
     ${detail}
+    ${trend}
     <p class="small" style="margin:8px 0">마지막 분석 ${INS.at?ymd(new Date(INS.at)):''}${fresh?` · 새 기록 ${fresh}개가 아직 반영 안 됐어요`:''}${INS.local?' · 지금은 이 기기에만 저장돼요':''}</p>
     ${tools}`;
 }
