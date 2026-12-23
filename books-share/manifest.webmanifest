@@ -1,6 +1,6 @@
 {
-  "name": "독서생활",
-  "short_name": "독서생활",
+  "name": "책줌읽짜",
+  "short_name": "책줌읽짜",
   "description": "내 기기에 저장하는 독서 기록 앱",
   "start_url": "./",
   "scope": "./",
