@@ -72,6 +72,16 @@ button{font-family:inherit;cursor:pointer}
 .box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
 .box .q{white-space:pre-wrap;word-break:break-word}
 .box textarea{width:100%;min-height:110px;border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit;font-size:16px;background:var(--bg);color:var(--text)}
+.trend{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+.trend th{font-size:12px;color:var(--sub);padding:4px 6px}
+.trend td{padding:7px 6px;border-top:1px solid var(--border);text-align:center}
+.trend td:first-child{text-align:left}
+.ins-q{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}
+details.box summary{cursor:pointer}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:14px;max-width:320px}
+.seg button{flex:1;border:none;background:none;border-radius:9px;padding:8px;font-size:14px;font-weight:700;color:var(--sub)}
+.seg button.on{background:var(--accent);color:#fff}
+.manual summary{cursor:pointer;padding:6px 0;margin-bottom:8px}
 .empty{text-align:center;color:var(--sub);padding:44px 12px;font-size:14px;line-height:1.7}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
 input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--text);-webkit-appearance:none;appearance:none}
@@ -200,7 +210,6 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button class="tab" data-tab="log" onclick="setTab('log')"><span>✏️</span>독서기록</button>
   <button class="tab" data-tab="shelf" onclick="setTab('shelf')"><span>📖</span>서재</button>
   <button class="tab" data-tab="stat" onclick="setTab('stat')"><span>📊</span>통계</button>
-  <button class="tab" data-tab="ins" onclick="setTab('ins')"><span>🧭</span>관심사</button>
   <button class="back" onclick="openBackup()">💾 백업·가져오기</button>
 </aside>
 
@@ -219,7 +228,6 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
   <button data-tab="log" onclick="setTab('log')"><span class="ic">✏️</span>독서기록</button>
   <button data-tab="shelf" onclick="setTab('shelf')"><span class="ic">📖</span>서재</button>
   <button data-tab="stat" onclick="setTab('stat')"><span class="ic">📊</span>통계</button>
-  <button data-tab="ins" onclick="setTab('ins')"><span class="ic">🧭</span>관심사</button>
 </nav>
 
 <button id="fab" onclick="fabAction()">📖 읽은 쪽 기록</button>
@@ -326,7 +334,7 @@ const $ = id => document.getElementById(id);
 const fmtMD = s => { const [,m,d] = s.split('-'); return `${+m}월 ${+d}일`; };
 const DOW = ['일','월','화','수','목','금','토'];
 
-const S = { books:[], logs:[], tab:'cal', fStatus:'all', fCat:'all', q:'',
+const S = { books:[], logs:[], tab:'cal', statView:'read', fStatus:'all', fCat:'all', q:'',
   calY:new Date().getFullYear(), calM:new Date().getMonth(), statY:new Date().getFullYear(), fLogBook:'all', q2:'', results:[], loaded:false };
 const getBook = id => S.books.find(b=>b.id===id);
 // 읽은 쪽 기록(달력용)과 독서 기록(필사·생각)은 따로. 예전에 한 번에 저장된 기록은 두 쪽에 모두 보임
@@ -372,8 +380,8 @@ function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.tab));
   const v = $('view');
   if(!S.loaded){ v.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : S.tab==='ins' ? htmlIns() : htmlStat();
-  $('fab').classList.toggle('hidden', S.tab==='ins');
+  v.innerHTML = S.tab==='shelf' ? htmlShelf() : S.tab==='log' ? htmlLog() : S.tab==='cal' ? htmlCal() : htmlStat();
+  $('fab').classList.toggle('hidden', S.tab==='stat' && S.statView==='kw');
   $('fab').textContent = S.tab==='cal' ? '📖 읽은 쪽 기록' : S.tab==='log' ? '✏️ 독서 기록' : '＋ 기록하기';
 }
 // 달력에서는 '읽은 쪽', 독서기록에서는 '필사·생각', 그 밖의 탭에서는 고르게 함
@@ -551,7 +559,14 @@ function monthRows(y){
   }
   return out;
 }
+// 통계 화면: 읽기 | 키워드
+function setStatView(v){ S.statView = v; try{localStorage.setItem('rds_stat',v)}catch(e){} render(); window.scrollTo(0,0); }
 function htmlStat(){
+  return `<div class="h"><h1>📊 독서 통계</h1></div>
+    <div class="seg">${[['read','읽기'],['kw','키워드']].map(([k,n])=>`<button class="${S.statView===k?'on':''}" onclick="setStatView('${k}')">${n}</button>`).join('')}</div>
+    ${S.statView==='kw' ? htmlIns() : htmlStatRead()}`;
+}
+function htmlStatRead(){
   const years = yearsList();
   if(!years.includes(String(S.statY))) S.statY = years[0];
   const y = String(S.statY);
@@ -572,7 +587,6 @@ function htmlStat(){
   }).join('');
 
   return `
-    <div class="h"><h1>📊 독서 통계</h1></div>
     <div class="chips">${years.map(yy=>`<button class="chip ${yy===y?'on':''}" onclick="S.statY='${yy}';render()">${yy}년</button>`).join('')}</div>
     <div class="stgrid">
       <div class="sum"><b>${books.length}</b><span>읽은 책(권)</span></div>
@@ -997,7 +1011,7 @@ async function deleteNote(id){
 // =====================================================
 // 관심사: 태그와 자주 쓴 단어를 앱이 직접 집계 (밖으로 보내지 않음)
 // =====================================================
-const INS = { sel:null, list:[] };
+const INS = { sel:null, year:null };
 const insNotes = () => sortLogs(S.logs.filter(isNote));
 const STOP = new Set('그리고 그러나 하지만 그래서 그런데 때문 때문에 우리 우리는 내가 나는 나의 너는 그는 그녀 그것 이것 저것 것이 것을 것은 것도 수가 있는 있다 있었 없는 없다 하는 한다 했다 되는 된다 같은 같다 아니 아니라 정말 너무 아주 가장 모든 어떤 이런 그런 저런 다른 많은 대한 대해 위해 통해 사람 생각 생각이 생각을 있을 하게 해서 하지 않는 않고 않은 않다 지금 다시 어떻게 무엇 자신 자기 서로 그냥 조금 더욱 또한 혹은 만약 때로 결국 바로 계속 있게 없이 the and that this with for you are was not but have from'.split(' '));
 const JOSA = /(으로서|으로써|에서는|에게서|이라는|이라고|라는|라고|란|랑|까지|부터|에서|에게|으로|처럼|보다|하고|이나|이란|은|는|이|가|을|를|의|에|와|과|도|만|로)$/;
@@ -1029,30 +1043,62 @@ function insKeywords(notes){
   ];
 }
 function insPick(i){ INS.sel = INS.sel===i ? null : i; render(); }
+function insSetYear(y){ INS.year = y; INS.sel = null; render(); }
+// 필사의 '읽은 연도': 책에 적힌 읽은 기간(시작~완독) 안으로 맞춤. 책 날짜가 없으면 기록을 저장한 해
+function noteYear(l){
+  const b = getBook(l.book_id);
+  let y = +l.log_date.slice(0,4);
+  const s = +(b?.started_at||'').slice(0,4), f = +(b?.finished_at||'').slice(0,4);
+  if(s && y<s) y = s;
+  if(f && y>f) y = f;
+  return String(y);
+}
+
 function htmlIns(){
-  const notes = insNotes();
-  const head = `<div class="h"><h1>🧭 관심사</h1></div>`;
-  if(!notes.length) return head + '<div class="empty">필사를 남기면 여기서 자주 만난 주제를 모아 보여줘요.</div>';
-  const list = INS.list = insKeywords(notes);
-  if(!list.length) return head + '<div class="empty">아직 반복된 단어가 없어요.<br>기록에 <b>태그</b>를 달면 바로 모여요.</div>';
-  const best = list[0], books = new Set(best.logs.map(l=>l.book_id)).size;
-  const max = Math.max(...list.map(k=>k.logs.length));
-  const cloud = list.map((k,i)=>`<button class="kw ${INS.sel===i?'on':''}" style="font-size:${13+Math.round(k.logs.length/max*9)}px" onclick="insPick(${i})">${k.tag?'#':''}${esc(k.name)} <small>${k.logs.length}</small></button>`).join('');
-  let detail = '<p class="small" style="margin-bottom:14px">키워드를 누르면 관련 필사가 모여요.</p>';
+  const all = insNotes();
+  if(!all.length) return '<div class="empty">필사를 남기면 여기서 자주 만난 키워드를 모아 보여줘요.</div>';
+  const list = insKeywords(all);
+  if(!list.length) return '<div class="empty">아직 반복된 단어가 없어요.<br>기록에 <b>태그</b>를 달면 바로 모여요.</div>';
+  const years = [...new Set(all.map(noteYear))].sort().reverse();
+  if(INS.year && !years.includes(INS.year)) INS.year = null;
+  const found = k => k.logs.filter(l=>!INS.year || noteYear(l)===INS.year);
+  const label = k => (k.tag?'#':'') + esc(k.name);
+  const chips = `<div class="chips">${[null,...years].map(y=>`<button class="chip ${INS.year===y?'on':''}" onclick="insSetYear(${y?`'${y}'`:'null'})">${y?y+'년':'전체'}</button>`).join('')}</div>`;
+  const shown = list.map((k,i)=>({k,i,n:found(k).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+  const max = Math.max(1, ...shown.map(x=>x.n));
+  const cloud = shown.map(({k,i,n})=>`<button class="kw ${INS.sel===i?'on':''}" style="font-size:${13+Math.round(n/max*9)}px" onclick="insPick(${i})">${label(k)} <small>${n}</small></button>`).join('');
+  const best = shown[0];
+  const summary = best ? `<div class="box">${INS.year?INS.year+'년에':'지금까지'} 가장 자주 남긴 키워드는 <b>${esc(best.k.name)}</b> — 책 ${new Set(found(best.k).map(l=>l.book_id)).size}권, 기록 ${best.n}개</div>` : '';
+
+  // 연도별 흐름표 (2개 연도 이상일 때)
+  const ys = [...years].reverse();
+  const trend = ys.length>1 && !INS.year ? `<div class="box" style="overflow-x:auto"><b>연도별 흐름</b>
+    <table class="trend"><tr><th></th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr>
+    ${list.map((k,i)=>`<tr onclick="insPick(${i})"><td>${label(k)}</td>${ys.map(y=>{ const n=k.logs.filter(l=>noteYear(l)===y).length;
+      return `<td style="background:rgba(139,94,52,${n?Math.min(.1+n*.07,.55):0})">${n||'·'}</td>`; }).join('')}</tr>`).join('')}
+    </table></div>` : '';
+
+  let detail = '<p class="small" style="margin-bottom:14px">키워드를 누르면 관련 필사가 책별로 모여요.</p>';
   const k = list[INS.sel];
   if(k){
     const rel = list.map((x,i)=>({x,i,n:x.logs.filter(l=>k.logs.includes(l)).length}))
       .filter(r=>r.i!==INS.sel && r.n>0).sort((a,b)=>b.n-a.n).slice(0,5)
-      .map(r=>`<button class="chip" onclick="insPick(${r.i})">${esc(r.x.name)}</button>`).join('');
-    detail = `<div class="box"><b>${esc(k.name)}</b>${rel?`<p class="small" style="margin:8px 0 4px">함께 나온 키워드</p><div class="chips" style="margin:0">${rel}</div>`:''}</div>
-      ${k.logs.map(l=>`<div class="box"><p class="small"><b>${esc(getBook(l.book_id)?.title||'')}</b></p>
-        ${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}`;
+      .map(r=>`<button class="chip" onclick="insPick(${r.i})">${label(r.x)}</button>`).join('');
+    const groups = new Map();   // '연도 · 책' 별로 묶어서 접어 둠
+    [...found(k)].sort((a,b)=>noteYear(b).localeCompare(noteYear(a))).forEach(l=>{
+      const key = noteYear(l)+'|'+l.book_id; (groups.get(key) || groups.set(key,[]).get(key)).push(l); });
+    detail = `<div class="box"><b>${label(k)}</b>${rel?`<p class="small" style="margin:8px 0 4px">함께 나온 키워드</p><div class="chips" style="margin:0">${rel}</div>`:''}</div>
+      ${[...groups].map(([key,ls])=>{ const [y,bid]=key.split('|');
+        return `<details class="box" ${groups.size===1?'open':''}><summary><b>${esc(getBook(bid)?.title||'')}</b> <span class="small">${y}년 · ${ls.length}개</span></summary>
+        ${ls.map(l=>`<div class="ins-q">${l.quote?`<p class="q">${esc(l.quote)}</p>`:''}${l.thought?`<p class="q small" style="margin-top:6px">${esc(l.thought)}</p>`:''}</div>`).join('')}</details>`; }).join('')}`;
   }
-  return head + `
-    <div class="box">가장 자주 남긴 키워드는 <b>${esc(best.name)}</b> — 책 ${books}권, 기록 ${best.logs.length}개</div>
+  return `
+    ${chips}
+    ${summary}
     <div class="cloud">${cloud}</div>
     ${detail}
-    <p class="small">#은 직접 단 태그, 나머지는 2번 이상 나온 단어예요. 단어는 단순 집계라 어색한 것이 섞일 수 있어요.</p>`;
+    ${trend}
+    <p class="small" style="margin:8px 0">#은 직접 단 태그, 나머지는 2번 이상 나온 단어예요. 단어는 단순 집계라 어색한 것이 섞일 수 있어요.</p>`;
 }
 
 // =====================================================
@@ -1104,7 +1150,9 @@ async function importData(file){
 // =====================================================
 // 시작
 // =====================================================
-try{ const t = localStorage.getItem('rds_tab'); if(['cal','log','shelf','stat','ins'].includes(t)) S.tab = t; }catch(e){}
+try{ const t = localStorage.getItem('rds_tab'); if(['cal','log','shelf','stat'].includes(t)) S.tab = t;
+  if(localStorage.getItem('rds_stat')==='kw') S.statView = 'kw';
+  if(t==='ins'){ S.tab='stat'; S.statView='kw'; } }catch(e){}
 render();
 load();
 navigator.storage?.persist?.();
