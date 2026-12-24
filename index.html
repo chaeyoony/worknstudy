@@ -386,8 +386,8 @@ textarea { resize: vertical; min-height: 100px; }
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
-<link rel="stylesheet" href="theme.css?v=7">
-<script src="theme.js?v=7"></script>
+<link rel="stylesheet" href="theme.css?v=8">
+<script src="theme.js?v=8"></script>
 </head>
 <body>
 
@@ -875,7 +875,7 @@ textarea { resize: vertical; min-height: 100px; }
     <div id="tag-mgr-list" class="mb16"></div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap">
       <input type="text" id="new-tag-input" placeholder="새 태그 이름" style="flex:1;min-width:0">
-      <input type="color" id="new-tag-color" value="#dbeafe" style="width:36px;height:36px;padding:2px;border:1px solid var(--border);border-radius:7px;cursor:pointer;flex-shrink:0">
+      <input type="color" id="new-tag-color" aria-label="새 태그 색">
       <button class="btn btn-primary btn-sm" style="flex-shrink:0;white-space:nowrap" onclick="addTag()">추가</button>
     </div>
     <div class="modal-footer">
@@ -1141,7 +1141,7 @@ const STORE = {};
 function storeOf(mode) {
   return STORE[mode] ||= { _mode:mode, _rev:0, _loaded:false, _at:0, _failed:{},
     events:[], todos:[], weekly:[], vacation:[], notes:[], curriculum:[], settings:{totalLeave:15,name:''},
-    noteGroups:[...MODES[mode].noteGroups], eventTags:MODES[mode].eventTags.map(n=>({name:n,color:defaultTagColor(n)})) };
+    noteGroups:[...MODES[mode].noteGroups], eventTags:MODES[mode].eventTags.map(n=>({name:n,color:mtDefault(defaultTagColor(n))})) };
 }
 let DB = storeOf(currentMode);
 
@@ -1209,7 +1209,7 @@ async function reloadDB(mode) {
     if(ROW_KEYS.includes(k)) { db[k] = data; SNAP[mode+'|'+k] = new Map(data.map(r=>[String(r.id), _stable(_toRow(r, mode))])); }
     else if(k==='settings') db.settings = { totalLeave:data?.total_leave||15, name:data?.name||'' };
     else if(k==='groups') { if(data.length) db.noteGroups = data.map(r=>r.name); SNAP[mode+'|groups'] = JSON.stringify(db.noteGroups); }
-    else { if(data.length) db.eventTags = data.map(r=>({name:r.name,color:r.color})); SNAP[mode+'|tags'] = JSON.stringify(db.eventTags); }
+    else { if(data.length) db.eventTags = data.map(r=>({name:r.name,color:mtDefault(r.color)})); SNAP[mode+'|tags'] = JSON.stringify(db.eventTags); }
   });
   db._loaded = true; db._at = Date.now();
 }
@@ -1446,7 +1446,7 @@ function dashTodayHtml() {
 }
 function dashEventsHtml(list) {
   const td=todayStr();
-  return `<div class="card">${dashHead('이번 주 일정','calendar')}${list.map(({e,ds})=>`<button class="schedule-item ${ds<td?'past':''}" onclick="editEvent('${e.id}','${ds}')"><span class="schedule-dot"></span><span><span class="sc-t">${esc(e.content)}</span><span class="check-meta">${ds===td?'<b>오늘</b>':`${ds.slice(5).replace('-','.')} (${DOW_KO[dateOf(ds).getDay()]})`}${e.time?' '+e.time:''}${e.tag?' · '+esc(e.tag):''}</span></span></button>`).join('')||'<div class="empty-msg">이번 주 일정 없음</div>'}</div>`;
+  return `<div class="card">${dashHead('이번 주 일정','calendar')}${list.map(({e,ds})=>`<button class="schedule-item ${ds<td?'past':''}" onclick="editEvent('${e.id}','${ds}')"><span class="schedule-dot" style="--c:${hexOr(tagColor(e.tag))}"></span><span><span class="sc-t">${esc(e.content)}</span><span class="check-meta">${ds===td?'<b>오늘</b>':`${ds.slice(5).replace('-','.')} (${DOW_KO[dateOf(ds).getDay()]})`}${e.time?' '+e.time:''}${e.tag?' · '+esc(e.tag):''}</span></span></button>`).join('')||'<div class="empty-msg">이번 주 일정 없음</div>'}</div>`;
 }
 function renderDashboard() {
   const n=new Date(), td=todayStr(), week=getWeekDays(0), days=week.map(d=>d.date);
@@ -1499,11 +1499,17 @@ function monthGrid(y, m, byDay, colorOf) {
     const evs=byDay[ds], hol=KR_HOLIDAYS[ds], red=hol||dateOf(ds).getDay()===0;
     return `<div class="cal-cell ${ds.startsWith(pre)?'':'other-month'} ${ds===td?'today':''}" onclick="calCell('${ds}')">
       <div class="cal-num ${red?'red':''}">${+ds.slice(8)}</div>${hol?`<div class="cal-hol">${hol}</div>`:''}
-      ${evs.map((e,i)=>`<button class="cal-event ${i>2?'x3':''}" style="--c:${colorOf(e)}" onclick="calEvent(event,'${e.id}','${ds}')">${e.time?`<i>${e.time} </i>`:''}${esc(e.content)}</button>`).join('')}
+      ${evs.map((e,i)=>`<button class="cal-event ${i>2?'x3':''}" style="${evStyle(colorOf(e))}" onclick="calEvent(event,'${e.id}','${ds}')">${e.time?`<i>${e.time} </i>`:''}${esc(e.content)}</button>`).join('')}
       ${evs.length>3?`<div class="cal-more">+${evs.length-3}</div>`:''}</div>`;
   }).join('');
 }
-const tagColor = name => mt(DB.eventTags.find(t=>t.name===name)?.color||'#f3f4f6');
+// 고른 색 그대로 보여줌. 진한 색은 글자가 읽히도록 배경만 옅게 섞음 (--m: 섞는 정도)
+const hexOr = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : '#a59a96';
+const tagColor = name => DB.eventTags.find(t=>t.name===name)?.color;
+function evStyle(color) {
+  const c=hexOr(color), [r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255), light=.3*r+.59*g+.11*b;
+  return `--c:${c};--m:${Math.round(38+62*Math.max(0,(light-.4)/.6))}%`;
+}
 function renderCalendar() {
   document.getElementById('cal-title').textContent=`${calYear}년 ${calMonth+1}월`;
   document.getElementById('cal-grid').innerHTML=monthGrid(calYear, calMonth, eventsByDay(DB.events, monthDays(calYear,calMonth)), e=>tagColor(e.tag));
@@ -1522,7 +1528,7 @@ function calEvent(ev, id, ds) {
 function openDaySheet(ds) {
   const all=currentPage==='allcal', evs=eventsByDay(all?acVisible():DB.events,[ds])[ds];
   document.getElementById('day-h').textContent=`${+ds.slice(5,7)}월 ${+ds.slice(8)}일 (${DOW_KO[dateOf(ds).getDay()]})${KR_HOLIDAYS[ds]?' · '+KR_HOLIDAYS[ds]:''}`;
-  document.getElementById('day-list').innerHTML=evs.map(e=>`<button class="day-ev" style="--c:${all?AC_MODES[e.mode]?.c:tagColor(e.tag)}" onclick="closeModal('modal-day');${all?`acOpen`:`editEvent`}('${e.id}','${ds}')"><b>${esc(e.content)}</b><span>${[e.time, all&&AC_MODES[e.mode]?.label, e.tag&&esc(e.tag)].filter(Boolean).join(' · ')||'시간 없음'}</span></button>`).join('')||'<div class="empty-msg">일정 없음</div>';
+  document.getElementById('day-list').innerHTML=evs.map(e=>`<button class="day-ev" style="${evStyle(all?AC_MODES[e.mode]?.c:tagColor(e.tag))}" onclick="closeModal('modal-day');${all?`acOpen`:`editEvent`}('${e.id}','${ds}')"><b>${esc(e.content)}</b><span>${[e.time, all&&AC_MODES[e.mode]?.label, e.tag&&esc(e.tag)].filter(Boolean).join(' · ')||'시간 없음'}</span></button>`).join('')||'<div class="empty-msg">일정 없음</div>';
   document.getElementById('day-add').innerHTML=all
     ? Object.entries(AC_MODES).map(([m,c])=>`<button class="btn btn-ghost btn-sm" onclick="closeModal('modal-day');acAdd('${m}','${ds}')">+ ${c.label}</button>`).join('')
     : `<button class="btn btn-primary btn-sm" onclick="closeModal('modal-day');openEventModal('${ds}')">+ 일정 추가</button>`;
@@ -1986,22 +1992,38 @@ function toggleNote(id){
 }
 
 // ===== TAG MANAGER =====
+const TAG_COLORS = ['#9c4037','#c96a3b','#d9a83f','#8a9a4b','#4f7f5b','#3f8a8c','#4a7fb5','#34507a','#6f5fa0','#b0618f','#8a5a44','#7d7d7d'];
+let tagPick=null;   // 색 고르는 칸이 펼쳐진 태그
 function openTagMgr() {
+  tagPick = null;
   document.getElementById('new-tag-input').value = '';
-  document.getElementById('new-tag-color').value = '#dbeafe';
-  renderTagMgrList();
+  const el = document.getElementById('tag-mgr-list');
+  if(!el._sort && typeof Sortable!=='undefined') el._sort = new Sortable(el, { handle:'.drag-handle', animation:150, ghostClass:'sortable-ghost', chosenClass:'sortable-chosen', onEnd:moveTag });
+  nextTagColor(); renderTagMgrList();
   openModal('modal-tags');
 }
+// 새 태그에는 아직 안 쓴 색을 먼저 권함
+const nextTagColor = () => document.getElementById('new-tag-color').value = TAG_COLORS.find(c=>!DB.eventTags.some(t=>t.color.toLowerCase()===c)) || TAG_COLORS[0];
 function renderTagMgrList() {
-  document.getElementById('tag-mgr-list').innerHTML = DB.eventTags.length
-    ? DB.eventTags.map((t,i) => `
-      <div class="group-mgr-item" id="tmr-${i}">
-        <span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:${mt(t.color)};flex-shrink:0;border:1px solid #ddd"></span>
-        <span class="gmr-name" id="tmr-name-${i}" style="flex:1">${esc(t.name)}</span>
-        <button class="btn btn-ghost btn-sm" onclick="startEditTag(${i})">수정</button>
-        <button class="del-btn" onclick="deleteTag(${i})">✕</button>
-      </div>`).join('')
-    : '<div class="empty-msg">태그 없음</div>';
+  document.getElementById('tag-mgr-list').innerHTML = DB.eventTags.map((t,i) => `
+      <div class="group-mgr-item tag-row" id="tmr-${i}" data-i="${i}">
+        <span class="drag-handle" title="끌어서 순서 바꾸기">⠿</span>
+        <button class="tag-color" style="background:${hexOr(t.color)}" aria-label="${esc(t.name)} 색 바꾸기" aria-expanded="${tagPick===i}" onclick="tagPick=tagPick===${i}?null:${i};renderTagMgrList()"></button>
+        <span class="gmr-name">${esc(t.name)}</span>
+        <button class="btn btn-ghost btn-sm" onclick="startEditTag(${i})">이름 수정</button>
+        <button class="del-btn" aria-label="삭제" onclick="deleteTag(${i})">✕</button>
+        ${tagPick===i?`<div class="tag-palette">${TAG_COLORS.map(c=>`<button class="tag-color ${t.color.toLowerCase()===c?'sel':''}" style="background:${c}" aria-label="${c}" onclick="setTagColor(${i},'${c}')"></button>`).join('')}
+          <label>직접 고르기 <input type="color" value="${hexOr(t.color)}" onchange="setTagColor(${i},this.value)"></label></div>`:''}
+      </div>`).join('') || '<div class="empty-msg">태그 없음</div>';
+}
+function moveTag() {
+  const order=[...document.querySelectorAll('#tag-mgr-list [data-i]')].map(x=>DB.eventTags[+x.dataset.i]);
+  DB.eventTags = order; tagPick = null;
+  persistTags(); renderTagMgrList();
+}
+function setTagColor(i, color) {
+  DB.eventTags[i] = {...DB.eventTags[i], color};
+  persistTags(); renderTagMgrList(); renderPage(currentPage);
 }
 function addTag() {
   const name = document.getElementById('new-tag-input').value.trim();
@@ -2011,26 +2033,22 @@ function addTag() {
   DB.eventTags.push({name, color});
   persistTags();
   document.getElementById('new-tag-input').value = '';
-  renderTagMgrList();
-  renderCalendar();
+  nextTagColor(); renderTagMgrList();
 }
 function startEditTag(i) {
-  const item = document.getElementById('tmr-'+i);
-  const t = DB.eventTags[i];
-  item.innerHTML = `
-    <input type="color" value="${t.color}" id="tmr-edit-color-${i}" style="width:36px;padding:2px;border:1px solid var(--border);border-radius:6px;flex-shrink:0">
-    <input type="text" value="${esc(t.name)}" id="tmr-edit-input-${i}" style="flex:1;padding:6px 10px;font-size:14px;">
+  tagPick = null; renderTagMgrList();
+  document.getElementById('tmr-'+i).innerHTML = `
+    <input type="text" value="${esc(DB.eventTags[i].name)}" id="tmr-edit-input-${i}" style="flex:1;padding:6px 10px;font-size:14px;">
     <button class="btn btn-primary btn-sm" onclick="confirmEditTag(${i})">확인</button>
     <button class="btn btn-ghost btn-sm" onclick="renderTagMgrList()">취소</button>`;
   document.getElementById(`tmr-edit-input-${i}`).focus();
 }
 function confirmEditTag(i) {
   const name = document.getElementById(`tmr-edit-input-${i}`).value.trim();
-  const color = document.getElementById(`tmr-edit-color-${i}`).value;
   if (!name) return;
   const oldName = DB.eventTags[i].name;
   if (DB.eventTags.some((t,j)=>j!==i&&t.name===name)) return toast('이미 있는 태그예요.');
-  DB.eventTags[i] = {name, color};
+  DB.eventTags[i] = {...DB.eventTags[i], name};
   persistTags();
   // 기존 이벤트 태그명도 일괄 변경
   DB.events.forEach(e => { if (e.tag === oldName) e.tag = name; });
@@ -2045,7 +2063,7 @@ function deleteTag(i) {
     ? `'${name}' 태그를 삭제하면 해당 태그의 일정 ${count}건에서 태그가 제거돼요. 계속할까요?`
     : `'${name}' 태그를 삭제할까요?`;
   if (!confirm(msg)) return;
-  DB.eventTags.splice(i, 1);
+  DB.eventTags.splice(i, 1); tagPick = null;
   persistTags();
   if (count > 0) { DB.events.forEach(e => { if (e.tag === name) e.tag = ''; }); persist('events'); }
   renderTagMgrList();
