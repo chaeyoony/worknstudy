@@ -8,7 +8,7 @@ body {
   --border: rgba(42,31,29,.16); --line: rgba(42,31,29,.5); --soft: rgba(42,31,29,.06);
   --danger: #9c4037; --high: #9c4037; --mid: #b98f3e; --low: #a59a96; --ok: #6a6c43; --radius: 0px;
   --stripe: linear-gradient(90deg, rgba(248,243,241,.26) 50%, transparent 0);   /* 유일한 무늬: 세로 스트라이프 */
-  --display: 'Black Han Sans', 'Wanted Sans Variable', sans-serif;
+  --display: 'Hahmlet', 'Nanum Myeongjo', serif;
   font-family: 'Wanted Sans Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   background: var(--bg); color: var(--ink);
 }
@@ -178,8 +178,8 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 /* =====================================================
    인쇄물 같은 구조
    ===================================================== */
-/* 제목: 포스터 글꼴은 큰 글자에만 */
-.page-title, .h h1, .nav-logo, #top-bar .tb-title, #top .t, #side .logo, .hero-date, #login-box b { font-family: var(--display); font-weight: 400 !important; letter-spacing: -.01em; }
+/* 제목: 굵은 명조(함렛)는 큰 글자에만 */
+.page-title, .h h1, .nav-logo, #top-bar .tb-title, #top .t, #side .logo, .hero-date, #login-box b { font-family: var(--display); font-weight: 700 !important; letter-spacing: -.035em; }
 .page-title, .h h1 { font-size: 30px; line-height: 1.15; }
 .dash-section-label, .ampm-title, .wk-day-h, .sec, .box > b, .al-date { font-weight: 800; font-size: 16px; }
 
@@ -212,9 +212,9 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 .modal, .sheet, .date-dropdown { border-radius: 0; background: #fbf9f8; } .modal { border-top: 8px solid var(--accent); }
 
 /* 대시보드 */
-#dash-hero { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 14px; }
+#dash-hero { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 22px; }
 #dash-hero #dash-title { order: 2; font-size: 14px; font-weight: 600; margin: 0; color: var(--ink); }
-.hero-date { font-size: 78px; line-height: 1; letter-spacing: -.02em; } .hero-date small { font-family: 'Wanted Sans Variable', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
+.hero-date { font-size: 78px; line-height: 1; letter-spacing: -.045em; } .hero-date small { font-family: 'Wanted Sans Variable', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
 .stat-grid { border-top: 2px solid var(--ink); border-bottom: 0; } .stat-card .s-label { color: var(--ink); font-weight: 600; }
 .stat-card .s-val, .vac-stat .v-val, .sum b { font-weight: 800; }
 .schedule-dot { width: 8px; height: 8px; border-radius: 0; margin-top: 7px; }
@@ -257,3 +257,4 @@ input[type=checkbox] { border-color: var(--ink); }
 #curr-list > div, #curr-summary > div { border-radius: 0 !important; }
 #modal-note button, #modal-note select, #modal-note input { border-radius: 0 !important; }
 .mhead .btn.ghost.sm, .books-app .btn.ghost.sm[onclick^="moveMonth"] { border-color: transparent; font-size: 20px; line-height: 1; padding: 4px 9px; }
+@media (max-width: 640px) { .cal-nav .page-title { font-size: 23px; } .cal-nav > div:first-child > .btn-ghost { padding: 4px 7px !important; } }
