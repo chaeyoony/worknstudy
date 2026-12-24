@@ -406,8 +406,8 @@ textarea { resize: vertical; min-height: 100px; }
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
-<link rel="stylesheet" href="theme.css?v=4">
-<script src="theme.js?v=4"></script>
+<link rel="stylesheet" href="theme.css?v=5">
+<script src="theme.js?v=5"></script>
 </head>
 <body>
 
@@ -1497,9 +1497,9 @@ function generateAppIcon(bgColor) {
     ctx.closePath();
     ctx.fillStyle = bgColor || '#6a483c';
     ctx.fill();
-    // 앱 이름 옆과 같은 작은 체크
-    ctx.fillStyle = '#fafaf8';
-    for (let y=0;y<4;y++) for (let x=0;x<4;x++) if ((x+y)%2===0) ctx.fillRect(50+x*20, 50+y*20, 20, 20);
+    // 화면과 같은 세로 스트라이프
+    ctx.fillStyle = '#f8f3f1';
+    for (let x=0;x<4;x++) ctx.fillRect(48+x*24, 48, 12, 84);
     const iconLink = document.getElementById('pwa-icon');
     if(iconLink) iconLink.href = canvas.toDataURL('image/png');
   } catch(e) { /* canvas not supported */ }
