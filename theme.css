@@ -7,8 +7,8 @@ body {
   --accent: #6a483c; --accent-light: #e6d8cf; --on-accent: #f8f3f1; --accent-text: var(--accent); --accent2: var(--accent);
   --border: rgba(42,31,29,.16); --line: rgba(42,31,29,.5); --soft: rgba(42,31,29,.06);
   --danger: #9c4037; --high: #9c4037; --mid: #b98f3e; --low: #a59a96; --ok: #6a6c43; --radius: 0px;
-  --check: conic-gradient(rgba(248,243,241,.22) 25%, transparent 0 50%, rgba(248,243,241,.22) 0 75%, rgba(248,243,241,.42) 0);
-  --display: 'Black Han Sans', 'Wanted Sans Variable', sans-serif;
+  --stripe: linear-gradient(90deg, rgba(248,243,241,.26) 50%, transparent 0);   /* 유일한 무늬: 세로 스트라이프 */
+  --display: 'Hahmlet', 'Nanum Myeongjo', serif;
   font-family: 'Wanted Sans Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   background: var(--bg); color: var(--ink);
 }
@@ -178,8 +178,8 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 /* =====================================================
    인쇄물 같은 구조
    ===================================================== */
-/* 제목: 포스터 글꼴은 큰 글자에만 */
-.page-title, .h h1, .nav-logo, #top-bar .tb-title, #top .t, #side .logo, .hero-date, #login-box b { font-family: var(--display); font-weight: 400 !important; letter-spacing: -.01em; }
+/* 제목: 굵은 명조(함렛)는 큰 글자에만 */
+.page-title, .h h1, .nav-logo, #top-bar .tb-title, #top .t, #side .logo, .hero-date, #login-box b { font-family: var(--display); font-weight: 700 !important; letter-spacing: -.035em; }
 .page-title, .h h1 { font-size: 30px; line-height: 1.15; }
 .dash-section-label, .ampm-title, .wk-day-h, .sec, .box > b, .al-date { font-weight: 800; font-size: 16px; }
 
@@ -187,7 +187,7 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 #nav, #side, #top-bar, #top { background: var(--accent) !important; border: 0 !important; color: var(--on-accent); }
 .nav-logo, #top-bar .tb-title, #top .t, #side .logo { color: var(--on-accent) !important; }
 .nav-logo, #side .logo { font-size: 25px !important; } #top-bar .tb-title, #top .t { font-size: 20px !important; }
-#nav::after, #side::after { content: ""; display: block; height: 96px; margin-top: auto; background: var(--check) 0 0/24px 24px; flex-shrink: 0; }
+#nav::after, #side::after { content: ""; display: block; height: 150px; margin-top: auto; background: var(--stripe) 0 0/16px 100%; flex-shrink: 0; }
 #side::after { margin: 16px -12px -22px; }
 #nav ul li a, #side .tab { color: var(--on-accent); opacity: .82; border-radius: 0 !important; }
 #nav ul li a:hover, #side .tab:hover { background: rgba(42,31,29,.14) !important; color: var(--on-accent); opacity: 1; }
@@ -197,7 +197,7 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 .mode-btn, #top-bar .mode-btn-sm { color: var(--on-accent); opacity: .75; border-radius: 0; background: none; }
 .mode-btn.active, #top-bar .mode-btn-sm.active { background: none; color: var(--on-accent); opacity: 1; font-weight: 800; box-shadow: inset 0 -2px 0 currentColor; }
 .back { background: none; color: var(--on-accent); text-decoration: underline; text-underline-offset: 4px; }
-#top-bar::after, #top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; background: var(--check) 0 0/12px 12px, var(--accent); pointer-events: none; }
+#top-bar::after, #top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; background: var(--stripe) 0 0/12px 100%, var(--accent); pointer-events: none; }
 #bottom-nav, #bot { border-top: 1.5px solid var(--ink); }
 #bottom-nav ul li a .bn-icon, #bot button .ic { color: var(--ink); } .di path { stroke-width: 1.6; }
 
@@ -212,9 +212,9 @@ input[type=checkbox]:checked { background-color: var(--accent); border-color: va
 .modal, .sheet, .date-dropdown { border-radius: 0; background: #fbf9f8; } .modal { border-top: 8px solid var(--accent); }
 
 /* 대시보드 */
-#dash-hero { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 14px; }
+#dash-hero { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 22px; }
 #dash-hero #dash-title { order: 2; font-size: 14px; font-weight: 600; margin: 0; color: var(--ink); }
-.hero-date { font-size: 78px; line-height: 1; letter-spacing: -.02em; } .hero-date small { font-family: 'Wanted Sans Variable', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
+.hero-date { font-size: 78px; line-height: 1; letter-spacing: -.045em; } .hero-date small { font-family: 'Wanted Sans Variable', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
 .stat-grid { border-top: 2px solid var(--ink); border-bottom: 0; } .stat-card .s-label { color: var(--ink); font-weight: 600; }
 .stat-card .s-val, .vac-stat .v-val, .sum b { font-weight: 800; }
 .schedule-dot { width: 8px; height: 8px; border-radius: 0; margin-top: 7px; }
@@ -239,11 +239,11 @@ input[type=checkbox] { border-color: var(--ink); }
 .kw { background: none; box-shadow: inset 0 -1.5px 0 var(--line); padding-left: 0; padding-right: 0; margin-right: 10px; } .kw.on { background: none; color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* 로그인 */
-#login-box { background: var(--check) 0 0/48px 48px, var(--accent); } #login-box form { background: var(--paper); padding: 28px 24px; max-width: 340px; } #login-box b { font-size: 30px; }
+#login-box { background: var(--stripe) 0 0/44px 100%, var(--accent); } #login-box form { background: var(--paper); padding: 28px 24px; max-width: 340px; } #login-box b { font-size: 30px; }
 #login-box input { background: transparent; border: 0; border-bottom: 1.5px solid var(--line); padding: 13px 2px; border-radius: 0; } #login-box button { border-radius: 0; }
 
 @media (max-width: 640px) {
-  .page-title, .h h1 { font-size: 26px; } #main { padding-top: 88px; }
+  .page-title, .h h1 { font-size: 26px; } #main { padding-top: 90px; }
   #dash-hero { background: var(--accent); color: var(--on-accent); margin: -34px -14px 0; padding: 40px 14px 18px; } #dash-hero #dash-title { display: none; }
   #page-dashboard { position: relative; } .hero-date { font-size: 62px; } .hero-date small { color: inherit; font-size: 16px; }
   .stat-grid { border-top: 0; margin-bottom: 8px; }
@@ -257,3 +257,4 @@ input[type=checkbox] { border-color: var(--ink); }
 #curr-list > div, #curr-summary > div { border-radius: 0 !important; }
 #modal-note button, #modal-note select, #modal-note input { border-radius: 0 !important; }
 .mhead .btn.ghost.sm, .books-app .btn.ghost.sm[onclick^="moveMonth"] { border-color: transparent; font-size: 20px; line-height: 1; padding: 4px 9px; }
+@media (max-width: 640px) { .cal-nav .page-title { font-size: 23px; } .cal-nav > div:first-child > .btn-ghost { padding: 4px 7px !important; } }
