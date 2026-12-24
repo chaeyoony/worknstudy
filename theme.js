@@ -24,6 +24,7 @@
   // 저장된 색(파스텔·하늘색)은 그대로 두고, 화면에만 매트한 색으로 바꿔 보여줌
   const M = {'#dbeafe':'#9c4037','#ede9fe':'#7a5a50','#d1fae5':'#77794a','#fef9c3':'#b98f3e','#dcfce7':'#77794a','#e0f2fe':'#c08a86','#fce7f3':'#c08a86','#fee2e2':'#9c4037','#f3f4f6':'#a59a96','#fef3c7':'#b98f3e',
     '#88aa66':'#77794a','#e07878':'#9c4037','#70b0d0':'#8f8886','#d4a04a':'#b98f3e','#8888cc':'#7a5a50','#d47890':'#c08a86','#5ab0a0':'#5f6348','#a07850':'#7a5a50','#90a060':'#a0a06c','#b07090':'#5b3f3c','#c5a0c0':'#a59a96','#6090b0':'#6c5f5c'};
+  window.mtDefault = c => M[String(c||'').toLowerCase()] || c;   // 예전 기본색만 바꾸고, 직접 고른 색은 그대로
   // 표에 없는 아주 연한 색(직접 고른 파스텔)은 색감만 살짝 남긴 차분한 색으로
   window.mt = c => {
     const k = String(c||'').toLowerCase(); if (M[k]) return M[k];
@@ -35,3 +36,46 @@
     return h>170 && h<250 ? '#8f8886' : `hsl(${h} 24% 52%)`;
   };
 })();
+
+// 화면 아래에 잠깐 뜨는 알림 (글이 길면 더 오래)
+function toast(msg){
+  let t = document.getElementById('toast');
+  if(!t){ t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), Math.min(7000, 1600 + String(msg).length*70));
+}
+// 저장 버튼을 빠르게 두 번 눌러도 한 번만 실행
+const once = fn => { let on = false; return async (...a) => { if(on) return; on = true; try { return await fn(...a); } finally { on = false; } }; };
+// 한글을 조합하는 중에 누른 Enter는 '글자 완성'일 뿐이므로 저장·추가로 처리하지 않음 (두 번 추가되는 문제 방지)
+document.addEventListener('keydown', e => {
+  if(e.key==='Enter' && e.target.tagName==='INPUT' && (e.isComposing || e.keyCode===229)) e.stopImmediatePropagation();
+}, true);
+
+// 로그인 (본인 계정만) — 두 앱 공용
+function initLogin(SB){
+  if(!SB.auth) return;
+  const show = () => {
+    if(document.getElementById('login-box')) return;
+    const o = document.createElement('div'); o.id = 'login-box';
+    o.innerHTML = `<form>
+      <b>로그인</b>
+      <input type="email" name="email" placeholder="이메일" aria-label="이메일" autocomplete="username" required>
+      <input type="password" name="pw" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" required>
+      <p id="login-msg" role="alert"></p>
+      <button type="submit">로그인</button>
+    </form>`;
+    document.body.appendChild(o);
+    o.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      const f = ev.target, msg = o.querySelector('#login-msg'); msg.textContent = '확인 중…';
+      const { error } = await SB.auth.signInWithPassword({ email:f.email.value.trim(), password:f.pw.value });
+      if(error){ msg.textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; return; }
+      // 권한 SQL이 아직이거나 다른 계정이면, 빈 화면에 저장되는 일을 막기 위해 다시 로그아웃
+      const own = await SB.rpc('is_owner');
+      if(own.error || own.data!==true){ await SB.auth.signOut(); msg.textContent = '로그인은 됐지만 이 계정의 권한 설정이 아직이에요 (SQL 실행 필요).'; return; }
+      location.reload();
+    };
+  };
+  SB.auth.getSession().then(({data}) => { if(!data.session) show(); });
+  SB.auth.onAuthStateChange(ev => { if(ev==='SIGNED_OUT') setTimeout(show, 0); });
+}
