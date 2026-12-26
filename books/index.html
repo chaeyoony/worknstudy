@@ -186,6 +186,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:0 0 5
 .res .m{min-width:0;flex:1}
 .res .m b{display:block;font-size:14px;line-height:1.3}
 .res .m span{display:block;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res .m .tag{display:inline-block;font-size:11px;color:#4a3a28}
 .bhead{display:flex;gap:14px;margin-bottom:16px}
 .bhead .cover{width:84px}
 .bhead .m{min-width:0;flex:1}
@@ -250,41 +251,46 @@ const T_BOOK = 'reading_books', T_LOG = 'reading_logs';
 const STATUS = { reading:'읽는 중', done:'완독', wish:'읽고 싶음' };
 
 // =====================================================
-// 분야 자동 분류 (키워드 점수 방식 — 제목 > 분류 > 소개글 순으로 가중치)
+// 분야 자동 분류
+//   kw   = 그 분야라고 볼 만한 뚜렷한 단어, weak = 다른 분야 책 소개에도 흔히 나오는 약한 단서
+//   점수 = 제목 > 서점 분류 > 소개글. 소개글은 서로 다른 단서가 많이 나올수록 높고, 단서가 부족하면 '기타'
 // =====================================================
 const CATS = [
-  { n:'SF',          c:'#cbc8cf', lit:true,  kw:/science fiction|sci-fi|\bsf\b|과학\s?소설|공상\s?과학|디스토피아|사이버펑크|외계|우주\s?전쟁|스페이스/i },
-  { n:'소설',        c:'#cf9a92', lit:true,  kw:/fiction|novel|소설|문학|장편|단편집|literary|라이트노벨|미스터리|추리|스릴러/i },
-  { n:'시·에세이',   c:'#dcc59a', lit:true,  kw:/poetry|poems|시집|essay|에세이|산문|수필|일기|poet/i },
-  { n:'데이터분석',  c:'#b9ba95', lit:false, kw:/data analy|data science|statistic|\bsql\b|python|파이썬|pandas|판다스|machine learning|머신러닝|딥러닝|데이터|통계|시각화|빅데이터|분석가|\bR\s?(언어|프로그래밍)|태블로|tableau|회귀|가설\s?검정/i },
-  { n:'IT·프로그래밍',c:'#b8aca7', lit:false, kw:/computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|\bai\b|웹\s?개발|자바스크립트|javascript|네트워크|보안/i },
-  { n:'사회학',      c:'#d3aaa5', lit:false, kw:/sociolog|social science|사회학|사회|젠더|페미니|불평등|노동|차별|복지|정치|political|gender|inequal|계급|공동체|가족|도시|인류학/i },
-  { n:'경제·경영',   c:'#d5b878', lit:false, kw:/business|econom|경제|경영|투자|재테크|마케팅|finance|금융|주식|부동산|창업|조직/i },
-  { n:'심리',        c:'#c6bfc6', lit:false, kw:/psycholog|심리|정신|멘탈|우울|불안|마음|감정/i },
-  { n:'역사',        c:'#b89a86', lit:false, kw:/history|역사|전쟁|조선|고대|근대|제국|혁명/i },
-  { n:'철학·인문',   c:'#cccfc0', lit:false, kw:/philosoph|철학|인문|religion|종교|윤리|humanit|사유|언어학|미학/i },
-  { n:'과학',        c:'#a5a786', lit:false, kw:/science|과학|물리|생물|수학|mathem|뇌|진화|biolog|physics|chemistry|천문|지구|환경|기후/i },
-  { n:'자기계발',    c:'#ddd1cf', lit:false, kw:/self-help|self help|자기계발|습관|동기부여|성공|생산성|루틴|시간\s?관리/i },
-  { n:'비문학',      c:'#cfcec8', lit:false, kw:/nonfiction|biograph|memoir|자서전|평전|르포|인터뷰|교양/i },
+  { n:'SF',          c:'#cbc8cf', lit:true,  form:true, kw:/science fiction|sci-fi|\bsf\b|과학\s?소설|공상\s?과학|사이버펑크|스페이스\s?오페라/i, weak:/디스토피아|외계|우주\s?전쟁/i },
+  { n:'소설',        c:'#cf9a92', lit:true,  form:true, kw:/\bfiction|\bnovels?\b|소설(?!가|처럼|\s?같)|장편|단편집|라이트노벨|미스터리|추리|스릴러/i, weak:/(?<!인)문학|literary|주인공/i },
+  { n:'시·에세이',   c:'#dcc59a', lit:true,  kw:/poetry|poems|시집|\bessays?\b|에세이|산문|수필/i, weak:/일기|\bpoet\b|시인/i },
+  { n:'데이터분석',  c:'#b9ba95', lit:false, kw:/data analy|data science|statistic|\bsql\b|python|파이썬|pandas|판다스|machine learning|머신러닝|딥러닝|데이터|통계학|통계\s?분석|빅데이터|\bR\s?(언어|프로그래밍|활용)|태블로|tableau|회귀\s?분석|가설\s?검정/i, weak:/통계|시각화|분석가/i },
+  { n:'IT·프로그래밍',c:'#b8aca7', lit:false, kw:/computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|웹\s?개발|자바스크립트|javascript/i, weak:/\bai\b|네트워크|보안|디지털/i },
+  { n:'사회학',      c:'#d3aaa5', lit:false, kw:/sociolog|사회학|사회\s?이론|사회\s?문제|젠더|페미니|불평등|노동|차별|복지|정치학|political|gender|inequal|계급|인류학/i, weak:/사회|정치|공동체|가족|도시|권력/i },
+  { n:'경제·경영',   c:'#d5b878', lit:false, kw:/business|econom|경제|경영|재테크|마케팅|finance|금융|주식|부동산|창업/i, weak:/투자|조직|시장|기업/i },
+  { n:'심리',        c:'#c6bfc6', lit:false, kw:/psycholog|mental health|심리|정신\s?(건강|의학|과)|멘탈|우울|불안|스트레스|트라우마|번아웃|인지\s?행동|강박|자존감/i, weak:/정신|마음|감정|생각|중독|걱정|후회|상처|치유/i },
+  { n:'역사',        c:'#b89a86', lit:false, kw:/history|역사|한국사|세계사|조선\s?(시대|왕조)|고대|근대사/i, weak:/전쟁|조선|근대|제국|혁명/i },
+  { n:'철학·인문',   c:'#cccfc0', lit:false, kw:/philosoph|철학|인문학|religion|종교|윤리|humanit|언어학|미학/i, weak:/인문|사유|존재/i },
+  { n:'자연·환경',   c:'#9db3a4', lit:false, kw:/\bnature\b|ecolog|environment|gardening|자연\s?(환경|보호|주의)|생태|환경\s?(문제|운동|오염|보호|위기)|기후|지구\s?온난|멸종|식물|동물|야생|숲/i, weak:/자연(?!스|어|수|과학|선택)|지구|환경|나무|바다|대지|생명/i },
+  { n:'과학',        c:'#a5a786', lit:false, kw:/science|자연\s?과학|과학|물리학|생물학|수학|mathem|진화|biolog|physics|chemistry|천문/i, weak:/물리|생물|뇌|우주/i },
+  { n:'자기계발',    c:'#ddd1cf', lit:false, kw:/self-help|self help|자기\s?계발|습관|동기\s?부여|생산성|루틴|시간\s?관리/i, weak:/성공|목표|실천법/i },
+  { n:'비문학',      c:'#cfcec8', lit:false, kw:/\bnonfiction|biograph|memoir|자서전|평전|르포/i, weak:/인터뷰|교양/i },
   { n:'기타',        c:'#dcdcd7', lit:false, kw:null },
 ];
 const catInfo = n => CATS.find(c=>c.n===n) || CATS[CATS.length-1];
 const catColor = n => catInfo(n).c;
 const isLit = n => !!catInfo(n).lit;
 
+const CAT_RE = CATS.filter(c=>c.kw).map(c=>({ ...c, kwG:new RegExp(c.kw.source,'gi'), weakG:new RegExp(c.weak.source,'gi') }));
 function classify(title, cats, desc){
-  const clean = s => (s||'').replace(/social science/gi,'sociology').replace(/computer science/gi,'computers');
-  const T = clean(title), C = clean((cats||[]).join(' ')), D = clean((desc||'').slice(0,220));
+  // 이름에 '과학'이 들어가지만 과학 분야는 아닌 말들을 먼저 바꿔 둠
+  const clean = s => (s||'').replace(/social sciences?|political science|사회\s?과학/gi,'사회학').replace(/computer science/gi,'computers').replace(/인문\s?과학/g,'인문학');
+  const T = clean(title), C = clean((cats||[]).join(' / ')), D = clean(desc);
+  const kinds = (s, re) => new Set([...s.matchAll(re)].map(m=>m[0].toLowerCase().replace(/\s/g,''))).size;   // 서로 다른 단서의 수
   let best = null, bestScore = 0;
-  for(const c of CATS){
-    if(!c.kw) continue;
-    let s = 0;
-    if(c.kw.test(T)) s += 4;
-    if(c.kw.test(C)) s += 3;
-    if(c.kw.test(D)) s += 1;
+  for(const c of CAT_RE){
+    const inT = [...T.matchAll(c.kwG)];
+    let s = inT.length ? 6 + inT.at(-1).index/100 : c.weak.test(T) ? 1.5 : 0;   // 제목에 둘이 있으면 뒤쪽이 주제 ('인공지능 시대의 사회과학')
+    if(c.kw.test(C)) s += 4 + Math.min(2, kinds(C, c.kwG)-1);
+    s += Math.min(5, kinds(D, c.kwG)*(c.form ? 3.5 : 2) + Math.min(1.5, kinds(D, c.weakG)*.5));
     if(s > bestScore){ best = c.n; bestScore = s; }
   }
-  return best || '기타';
+  return bestScore >= 1.5 ? best : '기타';
 }
 
 // =====================================================
