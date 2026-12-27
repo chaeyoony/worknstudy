@@ -277,13 +277,15 @@ const catColor = n => catInfo(n).c;
 const isLit = n => !!catInfo(n).lit;
 
 const CAT_RE = CATS.filter(c=>c.kw).map(c=>({ ...c, kwG:new RegExp(c.kw.source,'gi'), weakG:new RegExp(c.weak.source,'gi') }));
-function classify(title, cats, desc){
+// only: 고를 수 있는 분야를 제한(서점 분류로 후보를 좁힐 때)
+function classify(title, cats, desc, only){
   // 이름에 '과학'이 들어가지만 과학 분야는 아닌 말들을 먼저 바꿔 둠
   const clean = s => (s||'').replace(/social sciences?|political science|사회\s?과학/gi,'사회학').replace(/computer science/gi,'computers').replace(/인문\s?과학/g,'인문학');
   const T = clean(title), C = clean((cats||[]).join(' / ')), D = clean(desc);
   const kinds = (s, re) => new Set([...s.matchAll(re)].map(m=>m[0].toLowerCase().replace(/\s/g,''))).size;   // 서로 다른 단서의 수
   let best = null, bestScore = 0;
   for(const c of CAT_RE){
+    if(only && !only.includes(c.n)) continue;
     const inT = [...T.matchAll(c.kwG)];
     let s = inT.length ? 6 + inT.at(-1).index/100 : c.weak.test(T) ? 1.5 : 0;   // 제목에 둘이 있으면 뒤쪽이 주제 ('인공지능 시대의 사회과학')
     if(c.kw.test(C)) s += 4 + Math.min(2, kinds(C, c.kwG)-1);
@@ -291,6 +293,28 @@ function classify(title, cats, desc){
     if(s > bestScore){ best = c.n; bestScore = s; }
   }
   return bestScore >= 1.5 ? best : '기타';
+}
+
+// YES24는 '국내도서-인문'처럼 큰 분류만 줌 → 큰 분류로 후보를 좁히고, 제목·소개글·목차로 그 안에서 고름 (맨 앞이 기본값)
+const SHELVES = [
+  [/소설|시\/희곡|문학/, ['소설','SF','시·에세이']],
+  [/에세이/, ['시·에세이']],
+  [/역사/, ['역사']],
+  [/인문/, ['철학·인문','심리','자연·환경','사회학','역사']],
+  [/사회/, ['사회학','자연·환경','철학·인문']],
+  [/과학/, ['과학','자연·환경','데이터분석']],
+  [/IT|컴퓨터/, ['IT·프로그래밍','데이터분석']],
+  [/경제|경영/, ['경제·경영']],
+  [/자기계발/, ['자기계발']],
+  [/종교/, ['철학·인문']],
+  [/예술|건강|여행|취미|가정|요리/, ['비문학']],
+];
+function shelfCategory({ title, sub, shelf, intro, toc }){
+  const T = [title, sub].filter(Boolean).join(' '), D = [intro, toc].filter(Boolean).join(' ');
+  const only = (SHELVES.find(([re])=>re.test((shelf||'').split('-').slice(1).join('-')))||[])[1];
+  if(!only) return classify(T, [], D);
+  const c = classify(T, [], D, only);
+  return c==='기타' ? only[0] : c;
 }
 
 // =====================================================
@@ -658,7 +682,36 @@ function openAddBook(){
   setTimeout(()=>$('sq')?.focus(), 50);
 }
 
-// 카카오 책 검색 키. 카카오의 이 검색은 2027-04-02에 종료 예정이라 그 전에 다른 곳으로 옮겨야 함
+// ---------------- YES24 (검색 · 분류 · 쪽수) ----------------
+// API Key는 Supabase 중계 함수(supabase/functions/book-search) 안에만 있고, 로그인한 본인만 부를 수 있음
+const flatT = x => (x||'').toLowerCase().replace(/\[[^\]]*\]|\([^)]*\)/g,'').replace(/[^\p{L}\p{N}]/gu,'');
+// '닉 트렌턴 저/박지선 역' → '닉 트렌턴'
+const yesAuthor = a => (a||'').split('/')[0].replace(/\s+(저|공저|글|원저|편저|등저|편|지음)(\s+외)?\s*$/,'').replace(/,\s*/g,', ').trim();
+const yesLink = cover => { const m = /image\.yes24\.com\/goods\/(\d+)/.exec(cover||''); return m ? `https://www.yes24.com/product/goods/${m[1]}` : ''; };
+async function yesSearch(q){
+  const { data, error } = await SB.functions.invoke('book-search', { body:{ q } });
+  if(error){ const j = await error.context?.json?.().catch(()=>null); throw new Error(j?.error || error.message); }
+  const t = flatT(q), rank = b => (/세트/.test(b.title) ? 4 : 0) + (flatT(b.title)===t ? 0 : flatT(b.title).startsWith(t) ? 1 : 2);   // 제목이 같은 책 먼저, 세트는 뒤로
+  return (data.items||[]).map(b=>({ title:b.title, author:yesAuthor(b.author), cover:httpsUrl(b.cover), pages:b.pages||null, shelf:b.shelf,
+    pub:[b.publisher, String(b.date||'').slice(0,4)].filter(Boolean).join(' · '), category:shelfCategory(b), r:rank(b) })).sort((x,y)=>x.r-y.r);
+}
+// 이미 등록한 책: 제목으로 찾아 분야를 맞추고, 비어 있으면 쪽수도 채움
+async function applyYes(){
+  const sel = $('bf-cat'), note = $('bf-catnote'), title = $('bf-title').value.trim(), a = flatT($('bf-author').value.split(',')[0]);
+  if(!title) return;
+  note.textContent = 'YES24에서 찾는 중…';
+  try{
+    const list = (await yesSearch(title)).filter(b=>flatT(b.title).startsWith(flatT(title)));
+    const b = list.find(x=>a && flatT(x.author).includes(a)) || list[0];
+    if(!sel.isConnected) return;   // 기다리는 사이 창을 닫음
+    if(!b){ note.textContent = 'YES24에서 이 책을 찾지 못했어요'; return; }
+    sel.value = b.category;
+    if(!$('bf-pages').value && b.pages) $('bf-pages').value = b.pages;
+    note.textContent = `YES24: ${b.shelf.replace(/-/g,' › ')} → ${b.category}. 저장을 눌러야 바뀌어요`;
+  }catch(e){ console.warn('YES24', e); note.textContent = 'YES24에 연결하지 못했어요: '+e.message; }
+}
+
+// 예비 검색용 카카오 키. 카카오의 이 검색은 2027-04-02에 종료 예정이라 그 전에 다른 곳으로 옮겨야 함
 const KAKAO_KEY = '27df2b9b48cc0814e5ef291ed4b2da4c';
 async function kakaoSearch(q){
   const r = await fetch(`https://dapi.kakao.com/v3/search/book?query=${encodeURIComponent(q)}&size=20`, { headers:{ Authorization:'KakaoAK '+KAKAO_KEY } });
@@ -697,12 +750,14 @@ async function searchBooks(){
   $('sres').innerHTML = '<div class="empty">검색 중…</div>';
   let res = [], errs = [];
   const tryRun = async (name, fn) => { try{ res = res.concat(await fn(q)); }catch(e){ console.warn(name, e); errs.push(`${name}: ${e.message||e}`); } };
-  await tryRun('카카오', kakaoSearch);
-  if(res.length < 5) await tryRun('Google', googleSearch);
-  if(res.length < 5) await tryRun('OpenLibrary', openLibSearch);
+  await tryRun('YES24', yesSearch);
+  const main = res.length > 0;   // YES24에서 찾았으면 다른 곳은 찾지 않음
+  if(!main) await tryRun('카카오', kakaoSearch);
+  if(!main && res.length < 5) await tryRun('Google', googleSearch);
+  if(!main && res.length < 5) await tryRun('OpenLibrary', openLibSearch);
   const seen = new Set();
   S.results = res.filter(r=>{ const k = (r.title+'|'+r.author).toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; });
-  $('sres').innerHTML = S.results.length ? S.results.map((r,i)=>`
+  $('sres').innerHTML = S.results.length ? `<div class="small" style="margin-bottom:8px">${main ? '도서 정보 제공: 예스24' : 'YES24에서 못 찾아서 예비 검색으로 찾았어요.' + (errs[0]?.startsWith('YES24') ? ` (${esc(errs[0])})` : '')}</div>` + S.results.map((r,i)=>`
     <div class="res" onclick="pickResult(${i})">
       ${cover({title:r.title, cover_url:r.cover, category:r.category})}
       <div class="m"><b>${esc(r.title)}</b><span>${esc(r.author)||'저자 정보 없음'}</span><span>${esc(r.pub)}${r.pages?` · ${r.pages}쪽`:''}</span><div style="margin-top:4px">${tag(r.category)}</div></div>
@@ -722,11 +777,13 @@ function openBookForm(b, pre){
     <h3>${b?'책 정보':'책 등록'} ${xbtn}</h3>
     ${b ? `<div class="bhead">${cover(d)}<div class="m"><b>${esc(d.title)}</b><div class="small">${esc(d.author)}</div><div style="margin:6px 0">${tag(d.category)}</div>
       ${d.total_pages?`<div class="small">${bookProgress(d).cur} / ${d.total_pages}쪽 (${bookProgress(d).pct}%)</div><div class="bar" style="margin-top:4px"><i style="width:${bookProgress(d).pct}%"></i></div>`:''}</div></div>` : (d.cover_url ? `<div style="display:flex;justify-content:center;margin-bottom:14px"><div style="width:90px">${cover(d)}</div></div>`:'')}
+    ${yesLink(d.cover_url) ? `<div class="small" style="margin-bottom:12px">도서 정보 제공: 예스24 · <a href="${yesLink(d.cover_url)}" target="_blank" rel="noopener" style="color:inherit">상품 페이지 보기</a></div>` : ''}
     <div class="fg"><label>제목</label><input type="text" lang="ko" id="bf-title" value="${esc(d.title)}"></div>
     <div class="fg"><label>저자</label><input type="text" lang="ko" id="bf-author" value="${esc(d.author)}"></div>
     <div class="row fg">
       <div><label>분야 (자동 분류 · 수정 가능)</label>
-        <select id="bf-cat">${CATS.map(c=>`<option ${c.n===d.category?'selected':''}>${esc(c.n)}</option>`).join('')}</select></div>
+        <select id="bf-cat">${CATS.map(c=>`<option ${c.n===d.category?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
+        <button class="btn ghost sm" style="margin-top:8px" onclick="applyYes()">YES24 분류로</button><div class="small" id="bf-catnote" aria-live="polite"></div></div>
       <div><label>상태</label>
         <select id="bf-status">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===d.status?'selected':''}>${v}</option>`).join('')}</select></div>
     </div>
