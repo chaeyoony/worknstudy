@@ -683,7 +683,7 @@ function saveKakaoKey(){
   $('kset').classList.add('hidden');
 }
 // 예스24 검색 중간 서버(Apps Script) 주소. 비어 있으면 카카오로 검색
-const YES24_PROXY = 'https://script.google.com/macros/s/AKfycbwBQpoJBpdbv8nJxLykvmBo5EdUj9LUiQb4m1IF4c5-b6n4mW-rJYUl17F9frBI4wgWuw/exec';
+const YES24_PROXY = '';
 const yes24Link = u => { const v = httpsUrl(typeof u==='string' ? u : ''); return /^https:\/\/([\w-]+\.)*yes24\.com\//i.test(v) ? v : ''; };
 const yes24A = (u, text) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${text}</a>` : '';
 async function yes24Search(q){
