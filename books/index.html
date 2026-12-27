@@ -548,15 +548,17 @@ function htmlCal(){
 function moveMonth(d){ const x = new Date(S.calY, S.calM+d, 1); S.calY=x.getFullYear(); S.calM=x.getMonth(); render(); }
 
 // ---------------- 통계 ----------------
+// 기록이 속한 해: 쪽수 기록은 기록한 날, 필사·생각은 나중에 옮겨 적을 수 있어서 책을 읽은 기간에 맞춤
+const logYear = l => isProg(l) ? l.log_date.slice(0,4) : noteYear(l);
 function yearsList(){
   const ys = new Set([String(new Date().getFullYear())]);
-  S.logs.forEach(l=>ys.add(l.log_date.slice(0,4)));
+  S.logs.forEach(l=>ys.add(logYear(l)));
   S.books.forEach(b=>{ if(b.started_at) ys.add(b.started_at.slice(0,4)); if(b.finished_at) ys.add(b.finished_at.slice(0,4)); });
   return [...ys].sort().reverse();
 }
 function touched(y){
   const ids = new Set();
-  S.logs.forEach(l=>{ if(l.log_date.startsWith(y)) ids.add(l.book_id); });
+  S.logs.forEach(l=>{ if(logYear(l)===y) ids.add(l.book_id); });
   S.books.forEach(b=>{ if(b.status!=='wish' && ((b.started_at||'').startsWith(y) || (b.finished_at||'').startsWith(y))) ids.add(b.id); });
   return [...ids].map(getBook).filter(Boolean);
 }
@@ -820,7 +822,8 @@ async function saveBook(id){
   if(!title){ toast('제목을 입력해주세요'); return; }
   const status = $('bf-status').value;
   let start = $('bf-start').value || null, end = $('bf-end').value || null;
-  if(status!=='wish' && !start) start = todayStr();
+  if(status!=='wish' && !start && !(status==='done' && end)) start = todayStr();   // 다 읽은 날만 적은 책은 시작일을 비워 둠
+  if(start && status==='done' && end && start>end){ toast('시작한 날이 다 읽은 날보다 늦어요'); return; }
   if(status==='done' && !end) end = todayStr();
   if(status!=='done') end = status==='reading' ? null : end;
   const row = { title, author:$('bf-author').value.trim(), category:$('bf-cat').value, status,
@@ -968,7 +971,7 @@ async function saveProgress(id, again){
   // 책 상태 자동 갱신: 읽고 싶음 → 읽는 중, 시작일 기록, 완독 체크 시 완독 처리
   const b = getBook(book_id), patch = {};
   if(b.status==='wish'){ patch.status='reading'; }
-  if(!b.started_at) patch.started_at = row.log_date;
+  if(!b.started_at && !b.finished_at) patch.started_at = row.log_date;
   if($('lf-done')?.checked){ patch.status='done'; patch.finished_at=row.log_date; }
   else if(b.total_pages && t && t>=b.total_pages && b.status!=='done' && confirm('마지막 쪽까지 읽으셨네요! 완독 처리할까요?')){ patch.status='done'; patch.finished_at=row.log_date; }
   if(Object.keys(patch).length){
