@@ -301,7 +301,7 @@ const CATS = [
   { n:'소설',        c:'#ffd9d4', lit:true,  kw:/fiction|novel|소설|문학|장편|단편집|literary|라이트노벨|미스터리|추리|스릴러/i },
   { n:'시·에세이',   c:'#ffe5c2', lit:true,  kw:/poetry|poems|시집|essay|에세이|산문|수필|일기|poet/i },
   { n:'데이터분석',  c:'#c9ecd9', lit:false, kw:/data analy|data science|statistic|\bsql\b|python|파이썬|pandas|판다스|machine learning|머신러닝|딥러닝|데이터|통계|시각화|빅데이터|분석가|\bR\s?(언어|프로그래밍)|태블로|tableau|회귀|가설\s?검정/i },
-  { n:'IT·프로그래밍',c:'#c8e6f5', lit:false, kw:/computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|\bai\b|웹\s?개발|자바스크립트|javascript|네트워크|보안/i },
+  { n:'IT·프로그래밍',c:'#c8e6f5', lit:false, kw:/IT 모바일|computers|programming|software|coding|코딩|프로그래밍|개발자|알고리즘|컴퓨터|인공지능|\bai\b|웹\s?개발|자바스크립트|javascript|네트워크|보안/i },
   { n:'사회학',      c:'#f9d5e8', lit:false, kw:/sociolog|social science|사회학|사회|젠더|페미니|불평등|노동|차별|복지|정치|political|gender|inequal|계급|공동체|가족|도시|인류학/i },
   { n:'경제·경영',   c:'#fdf0b0', lit:false, kw:/business|econom|경제|경영|투자|재테크|마케팅|finance|금융|주식|부동산|창업|조직/i },
   { n:'심리',        c:'#e8d7f7', lit:false, kw:/psycholog|심리|정신|멘탈|우울|불안|마음|감정/i },
@@ -682,6 +682,19 @@ function saveKakaoKey(){
   toast(v ? '키를 저장했어요' : '키를 지웠어요');
   $('kset').classList.add('hidden');
 }
+// 예스24 검색 중간 서버(Apps Script) 주소. 비어 있으면 카카오로 검색
+const YES24_PROXY = '';
+const yes24Link = u => { const v = httpsUrl(typeof u==='string' ? u : ''); return /^https:\/\/([\w-]+\.)*yes24\.com\//i.test(v) ? v : ''; };
+const yes24A = (u, text) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${text}</a>` : '';
+async function yes24Search(q){
+  const r = await fetch(`${YES24_PROXY}?q=${encodeURIComponent(q)}`);
+  if(!r.ok) throw new Error('예스24 '+r.status);
+  const j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return (j.items||[]).map(d=>({ title:d.title||'', author:d.author||'', cover:httpsUrl(d.cover), pages:d.pages||null,
+    pub:[d.publisher, String(d.date||'').slice(0,4)].filter(Boolean).join(' · '),
+    category: classify(d.title, [d.sort], ''), link: yes24Link(d.link) }));
+}
 async function kakaoSearch(q){
   const r = await fetch(`https://dapi.kakao.com/v3/search/book?query=${encodeURIComponent(q)}&size=20`, { headers:{ Authorization:'KakaoAK '+getKakaoKey() } });
   if(!r.ok) throw new Error('카카오 '+r.status+(r.status===401?' (키가 올바르지 않아요)':''));
@@ -719,23 +732,24 @@ async function searchBooks(){
   $('sres').innerHTML = '<div class="empty">검색 중…</div>';
   let res = [], errs = [];
   const tryRun = async (name, fn) => { try{ res = res.concat(await fn(q)); }catch(e){ console.warn(name, e); errs.push(`${name}: ${e.message||e}`); } };
-  if(getKakaoKey()) await tryRun('카카오', kakaoSearch);
+  if(YES24_PROXY) await tryRun('예스24', yes24Search);
+  else if(getKakaoKey()) await tryRun('카카오', kakaoSearch);
   if(res.length < 5) await tryRun('Google', googleSearch);
   if(res.length < 5) await tryRun('OpenLibrary', openLibSearch);
   const seen = new Set();
   S.results = res.filter(r=>{ const k = (r.title+'|'+r.author).toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; });
-  const hint = !getKakaoKey() ? '<br><span class="small">한국 책 검색은 아래 <b>검색 설정</b>에서 카카오 키를 넣으면 훨씬 잘 돼요.</span>' : '';
+  const hint = !YES24_PROXY && !getKakaoKey() ? '<br><span class="small">한국 책 검색은 아래 <b>검색 설정</b>에서 카카오 키를 넣으면 훨씬 잘 돼요.</span>' : '';
   $('sres').innerHTML = S.results.length ? S.results.map((r,i)=>`
     <div class="res" onclick="pickResult(${i})">
       ${cover({title:r.title, cover_url:r.cover, category:r.category})}
-      <div class="m"><b>${esc(r.title)}</b><span>${esc(r.author)||'저자 정보 없음'}</span><span>${esc(r.pub)}${r.pages?` · ${r.pages}쪽`:''}</span><div style="margin-top:4px">${tag(r.category)}</div></div>
-    </div>`).join('')
+      <div class="m"><b>${esc(r.title)}</b><span>${esc(r.author)||'저자 정보 없음'}</span><span>${esc(r.pub)}${r.pages?` · ${r.pages}쪽`:''}</span><div style="margin-top:4px">${tag(r.category)} <small>${yes24A(r.link,'예스24에서 보기')}</small></div></div>
+    </div>`).join('') + (S.results.some(r=>r.link) ? '<p class="small" style="text-align:center">도서 정보 제공: 예스24</p>' : '')
     : `<div class="empty">${errs.length ? '검색 서비스에 연결하지 못했어요.<br><span class="small">'+esc(errs.join(' / '))+'</span>' : '검색 결과가 없어요.'}${hint}<br>아래 <b>직접 입력</b>으로도 등록할 수 있어요.</div>`;
 }
 function pickResult(i){
   const r = S.results[i];
   closeModal();
-  openBookForm(null, { title:r.title, author:r.author, cover_url:r.cover, category:r.category, total_pages:r.pages });
+  openBookForm(null, { title:r.title, author:r.author, cover_url:r.cover, category:r.category, total_pages:r.pages, link:r.link });
 }
 
 // ---------------- 책 정보 폼 (추가/수정) ----------------
@@ -745,6 +759,8 @@ function openBookForm(b, pre){
     <h3>${b?'책 정보':'책 등록'} ${xbtn}</h3>
     ${b ? `<div class="bhead">${cover(d)}<div class="m"><b>${esc(d.title)}</b><div class="small">${esc(d.author)}</div><div style="margin:6px 0">${tag(d.category)}</div>
       ${d.total_pages?`<div class="small">${bookProgress(d).cur} / ${d.total_pages}쪽 (${bookProgress(d).pct}%)</div><div class="bar" style="margin-top:4px"><i style="width:${bookProgress(d).pct}%"></i></div>`:''}</div></div>` : (d.cover_url ? `<div style="display:flex;justify-content:center;margin-bottom:14px"><div style="width:90px">${cover(d)}</div></div>`:'')}
+    ${yes24Link(d.link) ? `<p class="small" style="margin-bottom:12px">도서 정보 제공: 예스24 · ${yes24A(yes24Link(d.link),'상품 페이지')}</p>` : ''}
+    <input type="hidden" id="bf-link" value="${esc(yes24Link(d.link))}">
     <div class="fg"><label>제목</label><input type="text" lang="ko" id="bf-title" value="${esc(d.title)}"></div>
     <div class="fg"><label>저자</label><input type="text" lang="ko" id="bf-author" value="${esc(d.author)}"></div>
     <div class="row fg">
@@ -790,7 +806,7 @@ async function saveBook(id){
   if(status==='done' && !end) end = todayStr();
   if(status!=='done') end = status==='reading' ? null : end;
   const row = { title, author:$('bf-author').value.trim(), category:$('bf-cat').value, status,
-    total_pages: parseInt($('bf-pages').value)||null, started_at:start, finished_at:end, cover_url:$('bf-cover').value.trim() };
+    total_pages: parseInt($('bf-pages').value)||null, started_at:start, finished_at:end, cover_url:$('bf-cover').value.trim(), link:$('bf-link').value };
   const q = id ? SB.from(T_BOOK).update(row).eq('id',id) : SB.from(T_BOOK).insert(row).select().single();
   const { data, error } = await q;
   if(error){ toast('저장 실패: '+error.message); return; }
@@ -1259,7 +1275,7 @@ function cleanBackup(j){
   const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
   const num = v => Number.isInteger(v) && v>=0 ? v : null;
   const stamp = v => /^[\d\-T:.+Z ]+$/.test(v) ? v : new Date().toISOString();
-  const books = j.reading_books.map(b=>({ id:id(b.id), title:str(b.title), author:str(b.author), cover_url:str(b.cover_url),
+  const books = j.reading_books.map(b=>({ id:id(b.id), title:str(b.title), author:str(b.author), cover_url:str(b.cover_url), link:yes24Link(b.link),
     category: CATS.some(c=>c.n===b.category) ? b.category : '기타', status: Object.hasOwn(STATUS,b.status) ? b.status : 'reading',
     total_pages:num(b.total_pages), started_at:date(b.started_at), finished_at:date(b.finished_at), created_at:stamp(b.created_at), updated_at:stamp(b.updated_at||b.created_at) }));
   const have = new Set(books.map(b=>b.id));
