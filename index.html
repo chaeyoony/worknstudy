@@ -639,7 +639,7 @@ textarea { resize: vertical; min-height: 100px; }
       <div style="font-size:11px;color:var(--sub);margin-top:4px;">종료일 미입력 시 당일 일정</div>
     </div>
     <div class="form-group"><label>시간 (선택)</label><input type="time" id="ev-time" onchange="remPaint()"></div>
-    <div class="form-group" id="ev-rem-group" hidden><label for="ev-rem">알림</label><select id="ev-rem"></select></div>
+    <div class="form-group" id="ev-rem-group" hidden><label for="ev-rem">알림</label><select id="ev-rem"></select><div id="ev-rem-off" style="font-size:11px;color:var(--sub);margin-top:4px" hidden></div></div>
     <div class="form-group"><label>반복</label><select id="ev-repeat-select" onchange="onRepeatSelect(this.value)"></select></div>
     <div class="modal-footer">
       <button class="btn btn-danger btn-sm del-left" id="ev-del-btn" style="display:none" onclick="deleteEvent()">삭제</button>
@@ -1557,9 +1557,11 @@ function remPaint(v) {          // 시간이 없는 일정은 아침 8시 묶음
 }
 async function remOpen(id) {
   const me=_rem={ id, was:null }, g=document.getElementById('ev-rem-group'); g.hidden=true;
-  const { data, error }=await SB.from('event_reminders').select('minutes').eq('event_id', id).maybeSingle();
+  const mode='mode:'+currentMode, { data, error }=await SB.from('event_reminders').select('event_id,minutes').in('event_id', [id, mode]);
   if(me!==_rem || error) return;   // 알림을 아직 준비하지 않았으면 칸을 숨겨 둠
-  me.was=data?.minutes??REM_DEFAULT; remPaint(me.was); g.hidden=false;
+  me.was=data.find(r=>r.event_id===id)?.minutes??REM_DEFAULT; remPaint(me.was); g.hidden=false;
+  const off=document.getElementById('ev-rem-off'); off.hidden=!data.some(r=>r.event_id===mode);
+  off.textContent=`${MODES[currentMode].label} 알림이 꺼져 있어서 이 일정은 알려주지 않아요. 위쪽 '알림' 버튼에서 켤 수 있어요.`;
 }
 async function remSave(id) {
   const v=+document.getElementById('ev-rem').value;
@@ -1568,6 +1570,7 @@ async function remSave(id) {
   const { error }=await (v===REM_DEFAULT ? t.delete().eq('event_id', id) : t.upsert({ event_id:id, minutes:v }, { onConflict:'event_id' }));
   if(error) { console.warn('알림 저장', error.message); toast('일정은 저장했지만 알림 시간은 저장하지 못했어요.'); }
 }
+const NOTI_MODES=['work','school','life'];
 const notiOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function notiCall(body) {
   const { data, error }=await SB.functions.invoke('notify', { body });
@@ -1594,11 +1597,14 @@ async function notiPaint(msg='') {
       : '시간이 있는 일정은 <b>30분 전</b>에, 시간이 없는 일정은 <b>아침 8시</b>에 모아서 알려줘요. 알림 시간은 일정마다 바꿀 수 있어요.<div style="margin-top:14px"><button class="btn btn-primary" onclick="notiOn(this)">이 기기에서 알림 켜기</button></div>')+note;
     return;
   }
-  const [{ data }, info]=await Promise.all([ SB.from('push_subs').select('hide_text').eq('endpoint', sub.endpoint).maybeSingle(), notiCall({ action:'key' }).catch(e=>({ err:e.message })) ]);
+  const [{ data }, modes, info]=await Promise.all([ SB.from('push_subs').select('hide_text').eq('endpoint', sub.endpoint).maybeSingle(), SB.from('event_reminders').select('event_id').in('event_id', NOTI_MODES.map(m=>'mode:'+m)), notiCall({ action:'key' }).catch(e=>({ err:e.message })) ]);
   const ago=info.last_run ? (Date.now()-Date.parse(info.last_run))/60000 : Infinity;
   el.innerHTML=`이 기기에서 알림이 <b>켜져 있어요.</b>
     <p style="color:var(--sub);font-size:13px">${info.err ? '알림 서버에 연결하지 못했어요: '+esc(info.err) : ago<3 ? '일정 자동 확인: 잘 돌고 있어요' : '일정 자동 확인: 아직 신호가 없어요. 1~2분 뒤에 다시 열어보세요'}</p>
-    <label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input type="checkbox" id="noti-hide" ${data?.hide_text?'checked':''} onchange="notiHide(this.checked)"> 잠금화면에 일정 내용 숨기기</label>
+    <div style="margin:14px 0 4px;font-weight:600">알림 받을 일정</div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap">${NOTI_MODES.map(m=>`<label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" data-m="${m}" ${modes.data?.some(r=>r.event_id==='mode:'+m)?'':'checked'} ${modes.error?'disabled':''} onchange="notiMode(this)"> ${MODES[m].label}</label>`).join('')}</div>
+    ${!info.err && !info.modes ? '<p style="color:var(--sub);font-size:13px">Supabase의 notify 함수를 새 코드로 바꿔야 이 선택이 적용돼요.</p>' : ''}
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input type="checkbox" id="noti-hide" ${data?.hide_text?'checked':''} onchange="notiHide(this.checked)"> 일정 이름 숨기고 시간만 보기</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="notiTest(this)">시험 알림 보내기</button><button class="btn btn-ghost btn-sm" onclick="notiOff(this)">알림 끄기</button></div>${note}`;
 }
 async function notiOn(b) {
@@ -1624,12 +1630,19 @@ async function notiOff(b) {
 }
 async function notiTest(b) {
   b.disabled=true;
-  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 잠시 뒤 알림이 와요.'); }
+  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 지금 화면을 잠그면 잠금화면에서 볼 수 있어요.'); }
   catch(e) { notiPaint('보내지 못했어요: '+e.message); }
+}
+// 회사·공부·일상별 켜고 끄기 (모든 기기에 똑같이 적용)
+async function notiMode(c) {
+  const id='mode:'+c.dataset.m, t=SB.from('event_reminders'), name=MODES[c.dataset.m].label; c.disabled=true;
+  const { error }=await (c.checked ? t.delete().eq('event_id', id) : t.upsert({ event_id:id, minutes:-1 }, { onConflict:'event_id' }));
+  c.disabled=false; if(error) c.checked=!c.checked;
+  toast(error ? '저장하지 못했어요. 다시 시도해 주세요.' : `${name} 일정 알림을 ${c.checked?'켰어요':'껐어요'}.`);
 }
 async function notiHide(v) {
   const sub=await notiSub(), { error }=await SB.from('push_subs').update({ hide_text:v }).eq('endpoint', sub.endpoint);
-  toast(error?'저장하지 못했어요. 다시 시도해 주세요.':v?'잠금화면에 시간만 보여요.':'잠금화면에 내용도 보여요.');
+  toast(error?'저장하지 못했어요. 다시 시도해 주세요.':v?'알림에 시간만 보여요.':'알림에 일정 이름과 시간이 보여요.');
 }
 
 // ===== REPEAT HELPERS =====
