@@ -116,7 +116,7 @@ export function dueNow(events: Row[], minutes: Record<string, number>, now: Date
   const cur = +kst.slice(11, 13) * 60 + +kst.slice(14, 16), out: Row[] = [], plain: Row[] = [];
   for (const e of events) {
     const m = minutes[e.id] ?? DEFAULT_MIN;
-    if (m < 0) continue;
+    if (m < 0 || minutes[`mode:${e.mode}`] < 0) continue;   // 이 일정만 끔 / 회사·공부·일상 중 끈 구분
     const r = parse(e.repeat, null) as Row | null, rep = r?.type && r.type !== 'none' ? r : null, exc = parse(e.exceptions, []) as string[];
     const starts = (ds: string) => !exc.includes(ds) && (ds === e.date || (!!rep && repeatsOn(e.date, rep, ds)));
     const time = /^\d\d:\d\d/.test(e.time || '') ? e.time.slice(0, 5) : '';
@@ -167,7 +167,7 @@ if (!Deno.env.get('NOTIFY_TEST')) Deno.serve(async (req) => {
     if (cron) return cron === await conf('cron') ? reply(await run()) : reply({ error: '암호가 달라요' }, 401);
     if (!(await isOwner(req))) return reply({ error: '로그인이 필요해요' }, 401);
     const { action, endpoint } = await req.json().catch(() => ({}));
-    if (action === 'key') return reply({ key: (await vapid()).pub, last_run: await conf('last_run') ?? null });
+    if (action === 'key') return reply({ key: (await vapid()).pub, last_run: await conf('last_run') ?? null, modes: true });
     if (action === 'test') {
       const sub = (await db(`push_subs?endpoint=eq.${encodeURIComponent(String(endpoint ?? ''))}&select=*`))[0];
       if (!sub) return reply({ error: '이 기기가 등록되어 있지 않아요. 알림을 껐다가 다시 켜주세요' }, 400);

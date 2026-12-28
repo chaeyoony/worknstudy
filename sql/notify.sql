@@ -8,6 +8,7 @@ create table if not exists public.push_subs (
   hide_text boolean not null default false, created_at timestamptz not null default now()
 );
 -- 일정마다 따로 고른 알림 시간(분). -1 은 알림 없음, 줄이 없으면 기본값(30분 전)
+-- event_id 가 mode:work / mode:school / mode:life 인 줄은 그 구분 전체를 끈 것
 create table if not exists public.event_reminders (event_id text primary key, minutes integer not null);
 -- 이미 보낸 알림(두 번 보내지 않기 위해)
 create table if not exists public.push_sent (key text primary key, sent_at timestamptz not null default now());
