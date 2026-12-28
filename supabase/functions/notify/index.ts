@@ -171,7 +171,8 @@ if (!Deno.env.get('NOTIFY_TEST')) Deno.serve(async (req) => {
     if (action === 'test') {
       const sub = (await db(`push_subs?endpoint=eq.${encodeURIComponent(String(endpoint ?? ''))}&select=*`))[0];
       if (!sub) return reply({ error: '이 기기가 등록되어 있지 않아요. 알림을 껐다가 다시 켜주세요' }, 400);
-      const r = await send(sub, { title: '시험 알림', body: '알림이 잘 와요! 이제 일정도 이렇게 알려줄게요.', tag: 'test' }, 600);
+      // 실제 알림과 같은 모양으로. tag가 같으면 앞의 알림을 소리 없이 바꿔치기하므로 매번 다르게
+      const r = await send(sub, { title: sub.hide_text ? '일정이 있어요' : '치과 예약 (시험 알림)', body: sub.hide_text ? '14:00 시작 (시험 알림)' : '14:00 시작 · 30분 뒤 · 일상', tag: `test|${Date.now()}` }, 600);
       return r.ok ? reply({ ok: true }) : reply({ error: `알림 서버 ${r.status} ${r.why}` }, 502);
     }
     return reply({ error: '알 수 없는 요청' }, 400);

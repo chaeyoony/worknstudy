@@ -1604,7 +1604,7 @@ async function notiPaint(msg='') {
     <div style="margin:14px 0 4px;font-weight:600">알림 받을 일정</div>
     <div style="display:flex;gap:20px;flex-wrap:wrap">${NOTI_MODES.map(m=>`<label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" data-m="${m}" ${modes.data?.some(r=>r.event_id==='mode:'+m)?'':'checked'} ${modes.error?'disabled':''} onchange="notiMode(this)"> ${MODES[m].label}</label>`).join('')}</div>
     ${!info.err && !info.modes ? '<p style="color:var(--sub);font-size:13px">Supabase의 notify 함수를 새 코드로 바꿔야 이 선택이 적용돼요.</p>' : ''}
-    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input type="checkbox" id="noti-hide" ${data?.hide_text?'checked':''} onchange="notiHide(this.checked)"> 잠금화면에 일정 내용 숨기기</label>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input type="checkbox" id="noti-hide" ${data?.hide_text?'checked':''} onchange="notiHide(this.checked)"> 일정 이름 숨기고 시간만 보기</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="notiTest(this)">시험 알림 보내기</button><button class="btn btn-ghost btn-sm" onclick="notiOff(this)">알림 끄기</button></div>${note}`;
 }
 async function notiOn(b) {
@@ -1630,7 +1630,7 @@ async function notiOff(b) {
 }
 async function notiTest(b) {
   b.disabled=true;
-  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 잠시 뒤 알림이 와요.'); }
+  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 지금 화면을 잠그면 잠금화면에서 볼 수 있어요.'); }
   catch(e) { notiPaint('보내지 못했어요: '+e.message); }
 }
 // 회사·공부·일상별 켜고 끄기 (모든 기기에 똑같이 적용)
@@ -1642,7 +1642,7 @@ async function notiMode(c) {
 }
 async function notiHide(v) {
   const sub=await notiSub(), { error }=await SB.from('push_subs').update({ hide_text:v }).eq('endpoint', sub.endpoint);
-  toast(error?'저장하지 못했어요. 다시 시도해 주세요.':v?'잠금화면에 시간만 보여요.':'잠금화면에 내용도 보여요.');
+  toast(error?'저장하지 못했어요. 다시 시도해 주세요.':v?'알림에 시간만 보여요.':'알림에 일정 이름과 시간이 보여요.');
 }
 
 // ===== REPEAT HELPERS =====
