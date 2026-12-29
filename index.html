@@ -1594,7 +1594,7 @@ async function notiPaint(msg='') {
   const sub=await notiSub().catch(()=>null), on=sub && Notification.permission==='granted';
   if(!on) {
     el.innerHTML=(Notification.permission==='denied' ? '이 기기에서 알림이 막혀 있어요. 기기의 <b>설정 → 알림</b>에서 이 앱을 찾아 허용한 뒤 다시 열어주세요.'
-      : '시간이 있는 일정은 <b>30분 전</b>에, 시간이 없는 일정은 <b>아침 8시</b>에 모아서 알려줘요. 알림 시간은 일정마다 바꿀 수 있어요.<div style="margin-top:14px"><button class="btn btn-primary" onclick="notiOn(this)">이 기기에서 알림 켜기</button></div>')+note;
+      : '<b>아침 8시</b>에 오늘 일정을 모아서 알려주고, 시간이 있는 일정은 <b>30분 전</b>에 한 번 더 알려줘요. 알림 시간은 일정마다 바꿀 수 있어요.<div style="margin-top:14px"><button class="btn btn-primary" onclick="notiOn(this)">이 기기에서 알림 켜기</button></div>')+note;
     return;
   }
   const [{ data }, modes, info]=await Promise.all([ SB.from('push_subs').select('hide_text').eq('endpoint', sub.endpoint).maybeSingle(), SB.from('event_reminders').select('event_id').in('event_id', NOTI_MODES.map(m=>'mode:'+m)), notiCall({ action:'key' }).catch(e=>({ err:e.message })) ]);
@@ -1630,7 +1630,7 @@ async function notiOff(b) {
 }
 async function notiTest(b) {
   b.disabled=true;
-  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 지금 화면을 잠그면 잠금화면에서 볼 수 있어요.'); }
+  try { const sub=await notiSub(); await notiCall({ action:'test', endpoint:sub.endpoint }); notiPaint('보냈어요. 화면 위쪽에 알림이 떠요.'); }
   catch(e) { notiPaint('보내지 못했어요: '+e.message); }
 }
 // 회사·공부·일상별 켜고 끄기 (모든 기기에 똑같이 적용)

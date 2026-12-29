@@ -113,13 +113,16 @@ const left = (m: number) => m <= 0 ? '지금' : m < 60 ? `${m}분 뒤` : m < 144
 // 지금(한국 시각) 보내야 할 알림 목록
 export function dueNow(events: Row[], minutes: Record<string, number>, now: Date) {
   const kst = new Date(now.getTime() + 9 * 3600000).toISOString(), today = kst.slice(0, 10);
-  const cur = +kst.slice(11, 13) * 60 + +kst.slice(14, 16), out: Row[] = [], plain: Row[] = [];
+  const cur = +kst.slice(11, 13) * 60 + +kst.slice(14, 16), out: Row[] = [], day: { t: string; name: string }[] = [];
   for (const e of events) {
     const m = minutes[e.id] ?? DEFAULT_MIN;
     if (m < 0 || minutes[`mode:${e.mode}`] < 0) continue;   // 이 일정만 끔 / 회사·공부·일상 중 끈 구분
     const r = parse(e.repeat, null) as Row | null, rep = r?.type && r.type !== 'none' ? r : null, exc = parse(e.exceptions, []) as string[];
     const starts = (ds: string) => !exc.includes(ds) && (ds === e.date || (!!rep && repeatsOn(e.date, rep, ds)));
     const time = /^\d\d:\d\d/.test(e.time || '') ? e.time.slice(0, 5) : '';
+    // 아침 정리: 오늘 시작하는 일정 전부 + 며칠짜리 일정의 중간 날
+    if (starts(today)) day.push({ t: time, name: e.content });
+    else if (!rep && e.date < today && e.date_end && today <= e.date_end && !exc.includes(today)) day.push({ t: '', name: e.content });
     if (time) {
       for (const d of [-1, 0, 1]) {
         const ds = addDays(today, d);
@@ -130,12 +133,13 @@ export function dueNow(events: Row[], minutes: Record<string, number>, now: Date
           body: `${wait >= 1440 ? '내일 ' : ''}${time} 시작${wait >= 1440 ? '' : wait < 0 ? '' : ` · ${left(wait)}`}${LABEL[e.mode] ? ` · ${LABEL[e.mode]}` : ''}`,
           hTitle: '일정이 있어요', hBody: `${wait >= 1440 ? '내일 ' : ''}${time} 시작` });
       }
-    } else if (starts(today) || (!rep && e.date < today && e.date_end && today <= e.date_end && !exc.includes(today))) plain.push(e);
+    }
   }
-  if (plain.length && cur >= MORNING && cur <= MORNING + LATE) {
-    out.push({ key: `m|${today}`, ttl: 6 * 3600, tag: `m|${today}`, title: `오늘 일정 ${plain.length}개`,
-      body: plain.slice(0, 6).map((e) => `· ${e.content}`).join('\n') + (plain.length > 6 ? `\n외 ${plain.length - 6}개` : ''),
-      hTitle: '오늘 일정이 있어요', hBody: `${plain.length}개` });
+  day.sort((a, b) => a.t.localeCompare(b.t));   // 시간 없는 일정 먼저, 그다음 시간순
+  if (day.length && cur >= MORNING && cur <= MORNING + LATE) {
+    out.push({ key: `m|${today}`, ttl: 6 * 3600, tag: `m|${today}`, title: `오늘 일정 ${day.length}개`,
+      body: day.slice(0, 6).map((e) => `· ${e.t ? e.t + ' ' : ''}${e.name}`).join('\n') + (day.length > 6 ? `\n외 ${day.length - 6}개` : ''),
+      hTitle: '오늘 일정이 있어요', hBody: `${day.length}개` });
   }
   return out;
 }
